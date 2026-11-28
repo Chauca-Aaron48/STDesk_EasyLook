@@ -1,5 +1,7 @@
 # STDesk
 
+[![Server CI](https://github.com/Chauca-Aaron48/STDesk_EasyLook/actions/workflows/server.yml/badge.svg)](https://github.com/Chauca-Aaron48/STDesk_EasyLook/actions/workflows/server.yml)
+
 Convierte un teléfono Android en un panel de control tipo Stream Deck para el PC: controla la música, el volumen y, con el tiempo, cualquier aplicación (Todoist, Discord, monitores...).
 
 ```
