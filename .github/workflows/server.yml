@@ -1,0 +1,84 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# CI del servidor: compila y ejecuta los tests en cada cambio de server/.
+#
+# Se ejecuta en Windows porque el servidor usa APIs exclusivas de Windows
+# (sesiones multimedia, SendInput). Cuando exista la app móvil tendrá su
+# propio workflow (mobile.yml) que solo corre si cambia mobile/.
+# ─────────────────────────────────────────────────────────────────────────────
+name: Server CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - ".editorconfig"
+      - ".github/workflows/server.yml"
+  pull_request:
+    paths:
+      - "server/**"
+      - ".editorconfig"
+      - ".github/workflows/server.yml"
+  # Permite lanzarlo a mano desde la pestaña "Actions" de GitHub.
+  workflow_dispatch:
+
+# Principio de mínimo privilegio: el workflow solo necesita leer el código.
+permissions:
+  contents: read
+
+# Si se suben varios commits seguidos a la misma rama, se cancela la ejecución
+# anterior y solo se valida el último (ahorra minutos de CI).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & test
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: server
+
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          # Usa la versión del SDK fijada en global.json (la misma que en local).
+          global-json-file: server/global.json
+
+      - name: Restore
+        run: dotnet restore STDesk.slnx
+
+      # -warnaserror: en el CI cualquier aviso (analizadores, nombres, nulabilidad)
+      # hace fallar la compilación. Así el código de main se mantiene con 0 avisos.
+      - name: Build
+        run: dotnet build STDesk.slnx --configuration Release --no-restore -warnaserror
+
+      - name: Test
+        run: >
+          dotnet test STDesk.slnx
+          --configuration Release
+          --no-build
+          --logger trx
+          --results-directory TestResults
+          --collect "XPlat Code Coverage"
+
+      # Se suben los resultados aunque los tests fallen (if: always()), para poder
+      # descargarlos desde GitHub y ver qué falló.
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: server/TestResults
+          if-no-files-found: ignore
