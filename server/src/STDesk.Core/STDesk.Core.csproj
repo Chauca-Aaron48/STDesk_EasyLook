@@ -1,0 +1,13 @@
+<!--
+  STDesk.Core — el corazón del microkernel.
+  Solo contiene CONTRATOS (interfaces y tipos simples). No sabe nada de Windows,
+  WebSocket, Spotify ni de ninguna integración concreta. Por eso usa "net10.0"
+  puro: el compilador impide que aquí se cuele una dependencia de plataforma.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+</Project>

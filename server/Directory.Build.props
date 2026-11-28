@@ -1,0 +1,32 @@
+<!--
+  Ajustes comunes que heredan TODOS los proyectos dentro de server/.
+  Equivale a definir flags de compilación compartidos en un CMakeLists raíz:
+  se escriben una sola vez y cada .csproj queda pequeño y limpio.
+-->
+<Project>
+
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+
+    <!-- Tipos de referencia "no nulos" por defecto: string? = puede ser null, string = nunca null.
+         El compilador avisa si usas algo que podría ser null sin comprobarlo. -->
+    <Nullable>enable</Nullable>
+
+    <!-- Incluye automáticamente los "using" más comunes (System, System.Linq, System.Threading.Tasks...). -->
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- Analizadores de calidad de Microsoft + reglas del .editorconfig aplicadas al compilar. -->
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+
+    <!-- Requerido por IDE0005 (detectar "usings" sobrantes durante la compilación). -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- ...pero no exigimos comentario XML en cada miembro público. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+
+    <!-- Framework para proyectos que usan APIs de Windows (sesiones multimedia, teclado...).
+         Los proyectos puros (Core) usan "net10.0" a secas y no dependen de Windows. -->
+    <WindowsTargetFramework>net10.0-windows10.0.19041.0</WindowsTargetFramework>
+  </PropertyGroup>
+
+</Project>

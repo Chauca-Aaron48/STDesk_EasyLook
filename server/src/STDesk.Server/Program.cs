@@ -1,0 +1,83 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Punto de entrada (el "main" del programa).
+//
+// Este archivo NO contiene lógica: solo ARMA las piezas (las registra en el contenedor de
+// inyección de dependencias) y arranca el servidor. Es la "raíz de composición": el único lugar
+// del programa que sabe qué implementación concreta se usa para cada interfaz.
+// ─────────────────────────────────────────────────────────────────────────────
+
+using System.Text;
+using STDesk.Core.State;
+using STDesk.Integrations.Audio;
+using STDesk.Integrations.Media;
+using STDesk.Server.Actions;
+using STDesk.Server.Configuration;
+using STDesk.Server.Connections;
+using STDesk.Server.Hosting;
+using STDesk.Server.Integrations;
+using STDesk.Server.Layout;
+using STDesk.Server.State;
+using STDesk.Server.WebSockets;
+
+// Los títulos de canciones pueden traer tildes, emojis, japonés... La consola de Windows usa
+// por defecto una codificación antigua que los mostraría como "?".
+Console.OutputEncoding = Encoding.UTF8;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// ── Configuración ────────────────────────────────────────────────────────────
+// Se lee la sección "Server" de appsettings.json; si falta, se usan los valores por defecto.
+ServerOptions serverOptions =
+    builder.Configuration.GetSection(ServerOptions.SectionName).Get<ServerOptions>() ?? new ServerOptions();
+
+builder.Services.AddSingleton(serverOptions);
+
+// Escucha en TODAS las interfaces de red (no solo localhost) para que el teléfono pueda
+// conectarse por Wi-Fi.
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.ListenAnyIP(serverOptions.Port));
+
+// Logs en una línea con hora: "12:30:05 info: ... Client connected from 192.168.1.20".
+builder.Logging.ClearProviders();
+builder.Logging.AddSimpleConsole(console =>
+{
+    console.SingleLine = true;
+    console.TimestampFormat = "HH:mm:ss ";
+});
+
+// ── Núcleo (microkernel) ─────────────────────────────────────────────────────
+// Singleton = una única instancia compartida durante toda la vida del programa.
+builder.Services.AddSingleton<ConnectionManager>();
+builder.Services.AddSingleton<StateHub>();
+// Las integraciones piden un IStatePublisher; se les entrega el mismo StateHub.
+builder.Services.AddSingleton<IStatePublisher>(services => services.GetRequiredService<StateHub>());
+builder.Services.AddSingleton<ActionDispatcher>();
+builder.Services.AddSingleton<LayoutProvider>();
+builder.Services.AddSingleton<WebSocketEndpoint>();
+builder.Services.AddHostedService<IntegrationHost>();
+
+// ── Integraciones (plugins) ──────────────────────────────────────────────────
+// Añadir una aplicación nueva (Todoist, Discord, monitores...) = crear su proyecto y añadir
+// UNA línea aquí. El resto del núcleo no se toca.
+builder.Services.AddMediaIntegration();
+builder.Services.AddAudioIntegration();
+
+// ── Pipeline HTTP ────────────────────────────────────────────────────────────
+var app = builder.Build();
+
+app.UseWebSockets(new WebSocketOptions
+{
+    // Ping automático cada 15 s: detecta teléfonos que desaparecieron sin cerrar la conexión
+    // (Wi-Fi caído, batería agotada) y mantiene vivas las conexiones a través del router.
+    KeepAliveInterval = TimeSpan.FromSeconds(15),
+});
+
+// Ruta de diagnóstico: abrir http://localhost:8765/ en el navegador para saber si está vivo.
+app.MapGet("/", () => "STDesk server is running.");
+
+// El endpoint WebSocket: la instancia de WebSocketEndpoint la entrega el contenedor.
+app.Map(serverOptions.WebSocketPath, (HttpContext context, WebSocketEndpoint endpoint) => endpoint.HandleAsync(context));
+
+app.Lifetime.ApplicationStarted.Register(() =>
+    StartupBanner.Print(app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("STDesk"), serverOptions));
+
+app.Run();

@@ -1,2 +1,87 @@
-# STDesk_EasyLook
-Repositorio para una aplicación tipo Stream Desk
+# STDesk
+
+Convierte un teléfono Android en un panel de control tipo Stream Deck para el PC: controla la música, el volumen y, con el tiempo, cualquier aplicación (Todoist, Discord, monitores...).
+
+```
+   [ PC Windows ]                                [ Teléfono Android ]
+   STDesk.Server (C# / .NET 10)   ◀── WebSocket ──▶   App (Kotlin / Compose)
+                                     JSON · Wi-Fi o USB
+```
+
+## Arquitectura
+
+**Microkernel (plugins)**: el núcleo no conoce ninguna aplicación concreta. Cada integración es un plugin que expone **acciones** (teléfono → PC) y publica **estado** (PC → teléfono) a través de un contrato común. Añadir una aplicación nueva consiste en crear un proyecto nuevo y registrarlo con una línea, sin tocar el núcleo.
+
+**Ports & Adapters (hexagonal) dentro de cada plugin**: la lógica depende de interfaces (*puertos*); el código que habla con Windows o con APIs externas vive en *adaptadores* intercambiables. Así la lógica se prueba sin Spotify ni Windows, y un adaptador se puede reemplazar (p. ej. teclas de volumen → Core Audio) sin tocar nada más.
+
+**Server-driven UI**: el PC le envía a la app un *layout* en JSON (qué widgets dibujar y a qué acción o estado se conectan). Cambiar el diseño no requiere recompilar la app.
+
+```
+server/
+├── src/
+│   ├── STDesk.Core/                  Contratos del microkernel (IIntegration, IStatePublisher). Sin dependencias.
+│   ├── STDesk.Platform.Windows/      Adaptadores Win32 compartidos (SendInput)
+│   ├── STDesk.Integrations.Media/    Plugin: reproducción y canción actual (Windows Media Session API)
+│   ├── STDesk.Integrations.Audio/    Plugin: volumen del sistema
+│   └── STDesk.Server/                Host: WebSocket, protocolo, estado, despacho de acciones
+└── tests/                            xUnit
+protocol/PROTOCOL.md                  Contrato de mensajes entre PC y móvil (v1)
+mobile/                               App Android (próximamente)
+```
+
+### Decisiones técnicas destacadas
+
+- **Una cola de envío por cliente** (`System.Threading.Channels`): evita envíos concurrentes sobre el mismo WebSocket y descarta mensajes viejos si el teléfono va lento.
+- **Estado con deduplicación y snapshot**: solo se envía lo que cambia, y un teléfono que se conecta recibe al instante el estado actual.
+- **Aislamiento de plugins**: si una integración falla, se registra el error y se reinicia sin afectar al resto.
+- **Protocolo versionado** con mensajes polimórficos (`type`) y validación estricta de campos obligatorios.
+- **Calidad**: analizadores de Microsoft y reglas de nombres aplicadas en la compilación (0 avisos), logging estructurado generado en tiempo de compilación y versiones de paquetes centralizadas.
+
+## Requisitos
+
+- Windows 10 (2004) o superior
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+
+## Ejecutar
+
+```bash
+cd server
+dotnet run --project src/STDesk.Server
+```
+
+La consola muestra la dirección para el teléfono, p. ej. `ws://192.168.1.20:8765/ws`. La primera vez, permite el acceso en el firewall de Windows en **Redes privadas**.
+
+Desde Visual Studio: abrir `server/STDesk.slnx`, elegir `STDesk.Server` como proyecto de inicio y pulsar F5.
+
+## Probar sin el teléfono
+
+Con cualquier cliente WebSocket (p. ej. Postman → *New → WebSocket*), conectar a `ws://localhost:8765/ws` y enviar:
+
+```json
+{ "type": "invoke", "action": "media.next" }
+```
+
+Ver [protocol/PROTOCOL.md](protocol/PROTOCOL.md) para todos los mensajes.
+
+## Tests
+
+```bash
+cd server
+dotnet test
+```
+
+## Añadir una integración
+
+1. Crear el proyecto `server/src/STDesk.Integrations.<Nombre>` con referencia a `STDesk.Core`.
+2. Implementar `IIntegration`: id, acciones y, si publica estado, `RunAsync`.
+3. Definir puertos (interfaces) para lo externo y adaptadores que los implementen.
+4. Exponer un método `Add<Nombre>Integration()` que registre todo.
+5. Añadir esa línea en `STDesk.Server/Program.cs`.
+
+## Hoja de ruta
+
+- [x] Fase 1: núcleo de plugins, protocolo v1, integraciones Media y Audio
+- [ ] Fase 2: app Android (Kotlin, Jetpack Compose, MVVM, Hilt)
+- [ ] Fase 3: integraciones nuevas (Todoist, Discord, monitores por DDC/CI, portada del álbum, volumen exacto con Core Audio)
+- [ ] Fase 4: editor de layout desde el teléfono
+- [ ] App de bandeja del sistema, inicio con Windows y descubrimiento automático en la red

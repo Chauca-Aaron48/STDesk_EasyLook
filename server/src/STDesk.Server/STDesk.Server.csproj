@@ -1,0 +1,33 @@
+<!--
+  STDesk.Server — el ejecutable. Es el "microkernel": conecta los teléfonos (WebSocket),
+  carga las integraciones y reparte mensajes entre ambos lados.
+
+  Sdk.Web incluye Kestrel (servidor HTTP/WebSocket de alto rendimiento) sin necesidad de
+  permisos de administrador ni paquetes extra.
+-->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>STDesk.Server</RootNamespace>
+    <AssemblyName>STDesk.Server</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\STDesk.Core\STDesk.Core.csproj" />
+    <ProjectReference Include="..\STDesk.Integrations.Media\STDesk.Integrations.Media.csproj" />
+    <ProjectReference Include="..\STDesk.Integrations.Audio\STDesk.Integrations.Audio.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- El layout de la app móvil se copia junto al .exe para poder editarlo sin recompilar. -->
+    <Content Update="layout.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Las clases del servidor son "internal", pero el proyecto de tests necesita verlas. -->
+    <InternalsVisibleTo Include="STDesk.Server.Tests" />
+  </ItemGroup>
+
+</Project>

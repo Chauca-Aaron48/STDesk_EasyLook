@@ -1,4 +1,8 @@
+# Visual Studio / VS Code
 .vs/
+*.user
+
+# Compilación de .NET
 bin/
 obj/
-*.user
+TestResults/
