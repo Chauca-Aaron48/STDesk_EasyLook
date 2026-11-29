@@ -2,7 +2,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:tools="http://schemas.android.com/tools">
 
+  <!-- Necesario para abrir el WebSocket hacia el PC. -->
+  <uses-permission android:name="android.permission.INTERNET" />
+
+  <!--
+    name: la clase Application con @HiltAndroidApp (contenedor de dependencias).
+    usesCleartextTraffic: desde Android 9 se bloquea el tráfico sin cifrar
+    (ws://, http://). El servidor vive en la red local y no usa TLS, así que
+    se permite de forma explícita.
+  -->
   <application
+    android:name=".StDeskApplication"
+    android:usesCleartextTraffic="true"
     android:allowBackup="true"
     android:dataExtractionRules="@xml/data_extraction_rules"
     android:fullBackupContent="@xml/backup_rules"
