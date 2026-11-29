@@ -1,21 +1,39 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Catálogo de versiones: el único sitio donde se fijan las versiones de las
+# librerías y plugins (equivalente al Directory.Packages.props del servidor).
+# Los build.gradle.kts solo dicen QUÉ usan (libs.okhttp), nunca la versión.
+# ─────────────────────────────────────────────────────────────────────────────
 [versions]
 agp = "9.4.1"
+# Kotlin y los plugins del compilador (compose, serialization) deben ir en la misma versión.
+kotlin = "2.4.21"
+# KSP: procesador de anotaciones de Kotlin (genera código en compilación, como los
+# source generators de C# que usamos para [LoggerMessage]). Lo necesita Hilt.
+ksp = "2.3.14"
 coreKtx = "1.19.1"
+# Todas las librerías androidx.lifecycle deben compartir versión.
+lifecycle = "2.11.1"
+activityCompose = "1.13.0"
+composeBom = "2026.02.01"
+coroutines = "1.11.0"
+kotlinxSerialization = "1.13.0"
+okhttp = "5.5.1"
+hilt = "2.60.1"
+hiltAndroidx = "1.4.0"
 junit = "4.13.2"
 junitVersion = "1.3.0"
 espressoCore = "3.7.0"
-lifecycleRuntimeKtx = "2.11.0"
-activityCompose = "1.13.0"
-kotlin = "2.2.10"
-composeBom = "2026.02.01"
 
 [libraries]
+# ── Android / Compose ────────────────────────────────────────────────────────
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
-junit = { group = "junit", name = "junit", version.ref = "junit" }
-androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
-androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
-androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
+# collectAsStateWithLifecycle(): la UI observa el estado solo mientras está visible.
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
+# ViewModel: guarda el estado de una pantalla y sobrevive a rotaciones (patrón MVVM).
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+# BOM ("bill of materials"): fija de una vez versiones compatibles de todo Compose.
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
@@ -24,8 +42,33 @@ androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "u
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+# Iconos de Material (play, skip_next, volume_up...) que usará el layout.
+androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
+
+# ── Red y JSON ───────────────────────────────────────────────────────────────
+# Cliente HTTP/WebSocket estándar de facto en Android.
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+# JSON <-> clases Kotlin; el equivalente a System.Text.Json del servidor.
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+
+# ── Inyección de dependencias (Hilt) ─────────────────────────────────────────
+# Equivalente al contenedor de Microsoft.Extensions.DependencyInjection del servidor.
+hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
+hilt-compiler = { group = "com.google.dagger", name = "hilt-compiler", version.ref = "hilt" }
+# hiltViewModel(): pide a Hilt un ViewModel desde un Composable.
+androidx-hilt-lifecycle-viewmodel-compose = { group = "androidx.hilt", name = "hilt-lifecycle-viewmodel-compose", version.ref = "hiltAndroidx" }
+
+# ── Tests ────────────────────────────────────────────────────────────────────
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+# runTest(): ejecuta código con corrutinas en tests sin esperas reales.
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
+androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-
+# Genera en compilación el código que convierte las clases @Serializable a JSON.
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+hilt-android = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
