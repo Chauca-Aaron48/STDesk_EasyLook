@@ -68,6 +68,7 @@ dependencies {
     // Tests unitarios (se ejecutan en el PC, sin teléfono)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
 
     // Tests instrumentados (se ejecutan en el teléfono o emulador)
     androidTestImplementation(platform(libs.androidx.compose.bom))
