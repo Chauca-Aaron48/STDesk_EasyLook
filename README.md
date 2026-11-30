@@ -1,6 +1,7 @@
 # STDesk
 
 [![Server CI](https://github.com/Chauca-Aaron48/STDesk_EasyLook/actions/workflows/server.yml/badge.svg)](https://github.com/Chauca-Aaron48/STDesk_EasyLook/actions/workflows/server.yml)
+[![Mobile CI](https://github.com/Chauca-Aaron48/STDesk_EasyLook/actions/workflows/mobile.yml/badge.svg)](https://github.com/Chauca-Aaron48/STDesk_EasyLook/actions/workflows/mobile.yml)
 
 Convierte un teléfono Android en un panel de control tipo Stream Deck para el PC: controla la música, el volumen y, con el tiempo, cualquier aplicación (Todoist, Discord, monitores...).
 
@@ -28,7 +29,7 @@ server/
 │   └── STDesk.Server/                Host: WebSocket, protocolo, estado, despacho de acciones
 └── tests/                            xUnit
 protocol/PROTOCOL.md                  Contrato de mensajes entre PC y móvil (v1)
-mobile/                               App Android (próximamente)
+mobile/                               App Android (Kotlin, Jetpack Compose, MVVM, Hilt)
 ```
 
 ### Decisiones técnicas destacadas
@@ -83,7 +84,7 @@ dotnet test
 ## Hoja de ruta
 
 - [x] Fase 1: núcleo de plugins, protocolo v1, integraciones Media y Audio
-- [ ] Fase 2: app Android (Kotlin, Jetpack Compose, MVVM, Hilt)
+- [x] Fase 2: app Android (Kotlin, Jetpack Compose, MVVM, Hilt)
 - [ ] Fase 3: integraciones nuevas (Todoist, Discord, monitores por DDC/CI, portada del álbum, volumen exacto con Core Audio)
 - [ ] Fase 4: editor de layout desde el teléfono
 - [ ] App de bandeja del sistema, inicio con Windows y descubrimiento automático en la red

@@ -1,0 +1,93 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# CI de la app Android: compila, ejecuta los tests unitarios y Android Lint en
+# cada cambio de mobile/.
+#
+# Se ejecuta en Linux (más rápido y barato que Windows): la app no depende de
+# nada de Windows. El runner de GitHub ya trae el SDK de Android instalado; si
+# falta alguna plataforma, Gradle la descarga solo.
+# ─────────────────────────────────────────────────────────────────────────────
+name: Mobile CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      # Los tests de contrato de la app leen el layout real del servidor.
+      - "server/src/STDesk.Server/layout.json"
+      - ".github/workflows/mobile.yml"
+  pull_request:
+    paths:
+      - "mobile/**"
+      - "server/src/STDesk.Server/layout.json"
+      - ".github/workflows/mobile.yml"
+  # Permite lanzarlo a mano desde la pestaña "Actions" de GitHub.
+  workflow_dispatch:
+
+# Principio de mínimo privilegio: el workflow solo necesita leer el código.
+permissions:
+  contents: read
+
+# Si se suben varios commits seguidos a la misma rama, se cancela la ejecución
+# anterior y solo se valida el último.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build, test & lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Misma versión de Java que pide el proyecto (gradle/gradle-daemon-jvm.properties).
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      # Acción oficial de Gradle: guarda en caché las dependencias descargadas,
+      # así las siguientes ejecuciones tardan mucho menos.
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # gradlew se guardó desde Windows sin permiso de ejecución; en Linux lo necesita.
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      # Una sola llamada a Gradle para las tres tareas: comparte la configuración
+      # y es más rápido que tres pasos separados.
+      # - testDebugUnitTest: los tests de src/test (sin emulador).
+      # - lintDebug: Android Lint; falla si hay errores (los avisos no la rompen).
+      # - assembleDebug: genera el APK instalable.
+      - name: Build, test & lint
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace
+
+      # Informes de tests y de Lint, aunque algo falle (if: always()), para poder
+      # descargarlos desde GitHub y ver qué pasó.
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-reports
+          path: |
+            mobile/app/build/reports/
+            mobile/app/build/test-results/
+          if-no-files-found: ignore
+
+      # El APK de depuración, listo para descargar e instalar en el teléfono.
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: stdesk-debug-apk
+          path: mobile/app/build/outputs/apk/debug/*.apk
+          retention-days: 7
