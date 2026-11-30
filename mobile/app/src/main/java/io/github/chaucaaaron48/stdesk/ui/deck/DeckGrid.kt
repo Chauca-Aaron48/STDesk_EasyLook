@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.dp
 import io.github.chaucaaaron48.stdesk.data.protocol.ButtonWidget
 import io.github.chaucaaaron48.stdesk.data.protocol.ClockWidget
 import io.github.chaucaaaron48.stdesk.data.protocol.DeckLayout
+import io.github.chaucaaaron48.stdesk.data.protocol.MediaSessions
+import io.github.chaucaaaron48.stdesk.data.protocol.NowPlaying
 import io.github.chaucaaaron48.stdesk.data.protocol.NowPlayingWidget
 import io.github.chaucaaaron48.stdesk.data.protocol.ProtocolCodec
 import io.github.chaucaaaron48.stdesk.data.protocol.Topics
@@ -22,6 +24,7 @@ import io.github.chaucaaaron48.stdesk.ui.deck.widgets.ClockTile
 import io.github.chaucaaaron48.stdesk.ui.deck.widgets.DeckButton
 import io.github.chaucaaaron48.stdesk.ui.deck.widgets.NowPlayingTile
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Dibuja la cuadrícula del layout: cada widget se coloca en su celda
@@ -35,14 +38,17 @@ fun DeckGrid(
     layout: DeckLayout,
     topics: Map<String, JsonElement>,
     enabled: Boolean,
-    onInvoke: (String) -> Unit,
+    onInvoke: (action: String, args: JsonObject?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val columns = layout.columns.coerceAtLeast(1)
     val rows = layout.rows.coerceAtLeast(1)
 
-    // El estado de reproducción decide si el botón play/pause muestra ▶ o ⏸.
-    val nowPlaying = topics[Topics.MEDIA_NOW_PLAYING]?.let(ProtocolCodec::decodeNowPlaying)
+    // Se interpretan una sola vez por redibujado y se comparten entre todos los widgets.
+    val media = MediaState(
+        current = topics[Topics.MEDIA_NOW_PLAYING]?.let(ProtocolCodec::decodeNowPlaying),
+        sessions = topics[Topics.MEDIA_SESSIONS]?.let(ProtocolCodec::decodeMediaSessions),
+    )
 
     // BoxWithConstraints: da acceso al espacio disponible (maxWidth, maxHeight)
     // para calcular el tamaño de las celdas.
@@ -66,7 +72,7 @@ fun DeckGrid(
                         WidgetContent(
                             widget = widget,
                             topics = topics,
-                            isMediaPlaying = nowPlaying?.isPlaying == true,
+                            media = media,
                             enabled = enabled,
                             onInvoke = onInvoke,
                         )
@@ -74,6 +80,27 @@ fun DeckGrid(
                 }
             }
         }
+    }
+}
+
+/**
+ * Lo que la app sabe de la música del PC.
+ *
+ * @property current la sesión actual (topic "media.nowPlaying").
+ * @property sessions todas las sesiones (topic "media.sessions"); null si el servidor
+ * aún no lo ha enviado (p. ej. un servidor antiguo).
+ */
+private data class MediaState(val current: NowPlaying?, val sessions: MediaSessions?) {
+
+    /**
+     * Qué mostrar para una app concreta ([source]) o, sin ella, para la sesión actual.
+     *
+     * Si el servidor no envía "media.sessions" (versión antigua), se usa la sesión
+     * actual: mejor mostrar algo que una tarjeta vacía.
+     */
+    fun nowPlayingFor(source: String?): NowPlaying? {
+        if (source == null || sessions == null) return current
+        return sessions.find(source)?.toNowPlaying()
     }
 }
 
@@ -87,23 +114,32 @@ fun DeckGrid(
 private fun WidgetContent(
     widget: Widget,
     topics: Map<String, JsonElement>,
-    isMediaPlaying: Boolean,
+    media: MediaState,
     enabled: Boolean,
-    onInvoke: (String) -> Unit,
+    onInvoke: (action: String, args: JsonObject?) -> Unit,
 ) {
     when (widget) {
         is ButtonWidget -> DeckButton(
             label = widget.label,
             iconName = widget.icon,
-            isMediaPlaying = isMediaPlaying,
+            // Un botón de Spotify muestra ▶/⏸ según Spotify, no según la app actual.
+            isMediaPlaying = media.nowPlayingFor(widget.source)?.isPlaying == true,
             enabled = enabled,
-            onClick = { onInvoke(widget.action) },
+            onClick = { onInvoke(widget.action, widget.args) },
         )
 
         is NowPlayingWidget -> NowPlayingTile(
-            nowPlaying = topics[widget.state]?.let(ProtocolCodec::decodeNowPlaying),
+            nowPlaying = if (widget.source != null) {
+                media.nowPlayingFor(widget.source)
+            } else {
+                topics[widget.state]?.let(ProtocolCodec::decodeNowPlaying)
+            },
+            sourceLabel = widget.source?.let(::displayName),
         )
 
         is ClockWidget -> ClockTile(format = widget.format)
     }
 }
+
+/** Convierte un filtro de app en un nombre para mostrar: "spotify" → "Spotify". */
+private fun displayName(source: String): String = source.replaceFirstChar { it.uppercase() }

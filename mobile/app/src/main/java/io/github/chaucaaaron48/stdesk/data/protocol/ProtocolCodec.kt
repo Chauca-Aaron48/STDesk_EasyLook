@@ -1,5 +1,6 @@
 package io.github.chaucaaaron48.stdesk.data.protocol
 
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -53,9 +54,19 @@ object ProtocolCodec {
         }
 
     /** Convierte los datos de un topic de estado a [NowPlaying]; `null` si no encajan. */
-    fun decodeNowPlaying(data: JsonElement): NowPlaying? =
+    fun decodeNowPlaying(data: JsonElement): NowPlaying? = decodeOrNull(NowPlaying.serializer(), data)
+
+    /** Convierte los datos del topic "media.sessions" a [MediaSessions]; `null` si no encajan. */
+    fun decodeMediaSessions(data: JsonElement): MediaSessions? = decodeOrNull(MediaSessions.serializer(), data)
+
+    /**
+     * Convierte JSON a [T] sin lanzar excepciones.
+     *
+     * `<T>` es un genérico, como una plantilla de C++ (template<typename T>).
+     */
+    private fun <T> decodeOrNull(deserializer: DeserializationStrategy<T>, data: JsonElement): T? =
         try {
-            json.decodeFromJsonElement(NowPlaying.serializer(), data)
+            json.decodeFromJsonElement(deserializer, data)
         } catch (_: SerializationException) {
             null
         } catch (_: IllegalArgumentException) {

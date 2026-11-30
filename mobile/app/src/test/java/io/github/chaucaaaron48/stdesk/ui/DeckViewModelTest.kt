@@ -11,6 +11,8 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -83,8 +85,18 @@ class DeckViewModelTest {
     fun `invoke envia la accion al PC`() = runViewModelTest {
         val viewModel = createViewModel(InMemoryAddressStore())
 
-        viewModel.invoke("media.next")
+        viewModel.invoke("media.next", args = null)
 
         assertEquals(listOf(InvokeMessage(action = "media.next")), connection.sent)
+    }
+
+    @Test
+    fun `invoke envia los argumentos del boton`() = runViewModelTest {
+        val viewModel = createViewModel(InMemoryAddressStore())
+        val args = buildJsonObject { put("source", "spotify") }
+
+        viewModel.invoke("media.next", args)
+
+        assertEquals(listOf(InvokeMessage(action = "media.next", args = args)), connection.sent)
     }
 }

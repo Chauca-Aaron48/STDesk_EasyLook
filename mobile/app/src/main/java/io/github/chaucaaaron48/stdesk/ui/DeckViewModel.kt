@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.serialization.json.JsonObject
 
 /** Todo lo que necesitan dibujar las pantallas, en un único objeto inmutable. */
 data class DeckUiState(
@@ -86,8 +87,8 @@ class DeckViewModel @Inject constructor(
 
     fun disconnect() = repository.disconnect()
 
-    fun invoke(action: String) {
-        repository.invoke(action)
+    fun invoke(action: String, args: JsonObject?) {
+        repository.invoke(action, args)
     }
 
     fun clearError() = repository.clearError()

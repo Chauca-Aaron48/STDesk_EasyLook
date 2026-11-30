@@ -1,17 +1,22 @@
 {
   "version": 1,
   "columns": 4,
-  "rows": 3,
+  "rows": 4,
   "widgets": [
-    { "id": "nowPlaying", "type": "nowPlaying", "state": "media.nowPlaying", "column": 0, "row": 0, "columnSpan": 3 },
+    { "id": "spotifyCard", "type": "nowPlaying", "state": "media.nowPlaying", "source": "spotify", "column": 0, "row": 0, "columnSpan": 3 },
     { "id": "clock", "type": "clock", "format": "HH:mm", "column": 3, "row": 0 },
 
-    { "id": "previous", "type": "button", "label": "Previous", "icon": "skip_previous", "action": "media.previous", "column": 0, "row": 1 },
-    { "id": "playPause", "type": "button", "label": "Play / Pause", "icon": "play_pause", "action": "media.playPause", "column": 1, "row": 1 },
-    { "id": "next", "type": "button", "label": "Next", "icon": "skip_next", "action": "media.next", "column": 2, "row": 1 },
+    { "id": "spotifyPrevious", "type": "button", "label": "Previous", "icon": "skip_previous", "action": "media.previous", "args": { "source": "spotify" }, "column": 0, "row": 1 },
+    { "id": "spotifyPlayPause", "type": "button", "label": "Play / Pause", "icon": "play_pause", "action": "media.playPause", "args": { "source": "spotify" }, "column": 1, "row": 1 },
+    { "id": "spotifyNext", "type": "button", "label": "Next", "icon": "skip_next", "action": "media.next", "args": { "source": "spotify" }, "column": 2, "row": 1 },
     { "id": "mute", "type": "button", "label": "Mute", "icon": "volume_off", "action": "audio.toggleMute", "column": 3, "row": 1 },
 
-    { "id": "volumeDown", "type": "button", "label": "Vol -", "icon": "volume_down", "action": "audio.volumeDown", "column": 0, "row": 2 },
-    { "id": "volumeUp", "type": "button", "label": "Vol +", "icon": "volume_up", "action": "audio.volumeUp", "column": 1, "row": 2 }
+    { "id": "browserCard", "type": "nowPlaying", "state": "media.nowPlaying", "source": "brave", "column": 0, "row": 2, "columnSpan": 3 },
+    { "id": "volumeUp", "type": "button", "label": "Vol +", "icon": "volume_up", "action": "audio.volumeUp", "column": 3, "row": 2 },
+
+    { "id": "browserPrevious", "type": "button", "label": "Previous", "icon": "skip_previous", "action": "media.previous", "args": { "source": "brave" }, "column": 0, "row": 3 },
+    { "id": "browserPlayPause", "type": "button", "label": "Play / Pause", "icon": "play_pause", "action": "media.playPause", "args": { "source": "brave" }, "column": 1, "row": 3 },
+    { "id": "browserNext", "type": "button", "label": "Next", "icon": "skip_next", "action": "media.next", "args": { "source": "brave" }, "column": 2, "row": 3 },
+    { "id": "volumeDown", "type": "button", "label": "Vol -", "icon": "volume_down", "action": "audio.volumeDown", "column": 3, "row": 3 }
   ]
 }
