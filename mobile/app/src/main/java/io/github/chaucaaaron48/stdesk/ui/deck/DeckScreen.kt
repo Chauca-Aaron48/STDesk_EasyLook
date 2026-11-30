@@ -32,6 +32,7 @@ import io.github.chaucaaaron48.stdesk.R
 import io.github.chaucaaaron48.stdesk.data.connection.ConnectionState
 import io.github.chaucaaaron48.stdesk.ui.DeckUiState
 import kotlin.math.ceil
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Pantalla principal: barra con el estado de la conexión y la cuadrícula de
@@ -41,7 +42,7 @@ import kotlin.math.ceil
 @Composable
 fun DeckScreen(
     state: DeckUiState,
-    onInvoke: (String) -> Unit,
+    onInvoke: (action: String, args: JsonObject?) -> Unit,
     onDisconnect: () -> Unit,
     onErrorShown: () -> Unit,
     modifier: Modifier = Modifier,

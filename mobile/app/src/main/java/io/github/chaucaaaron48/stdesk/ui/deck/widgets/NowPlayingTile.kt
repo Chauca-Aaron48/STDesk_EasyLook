@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
@@ -18,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -27,75 +29,96 @@ import io.github.chaucaaaron48.stdesk.data.protocol.NowPlaying
 import io.github.chaucaaaron48.stdesk.ui.theme.STDeskTheme
 
 /**
- * Muestra la canción que suena en el PC.
+ * Muestra una canción: cabecera (app y estado), título y artista.
  *
- * @param nowPlaying datos del topic; null si aún no han llegado.
+ * @param nowPlaying datos de la sesión; null si no hay ninguna (o aún no han llegado).
+ * @param sourceLabel nombre de la app a la que pertenece la tarjeta ("Spotify"), o
+ * null si muestra la sesión actual, sea cual sea.
  */
 @Composable
-fun NowPlayingTile(nowPlaying: NowPlaying?, modifier: Modifier = Modifier) {
+fun NowPlayingTile(nowPlaying: NowPlaying?, sourceLabel: String?, modifier: Modifier = Modifier) {
+    val hasSession = nowPlaying != null && nowPlaying.hasSession
+
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.primaryContainer,
         modifier = modifier.fillMaxSize(),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
-            if (nowPlaying == null || !nowPlaying.hasSession) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.MusicNote, contentDescription = null)
-                    Text(
-                        text = stringResource(R.string.now_playing_nothing),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
-            } else {
+            if (nowPlaying != null && hasSession) {
+                Header(
+                    icon = if (nowPlaying.isPlaying) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                    text = headerText(
+                        sourceLabel,
+                        stringResource(if (nowPlaying.isPlaying) R.string.now_playing_playing else R.string.now_playing_paused),
+                    ),
+                )
                 Text(
                     text = nowPlaying.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = nowPlaying.artist,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                PlaybackStatus(isPlaying = nowPlaying.isPlaying)
+            } else {
+                // Sin sesión: "Spotify no está abierto" o, sin app concreta, "Nada sonando".
+                Header(
+                    icon = if (sourceLabel != null) Icons.Filled.MusicOff else Icons.Filled.MusicNote,
+                    text = if (sourceLabel != null) {
+                        stringResource(R.string.now_playing_app_closed, sourceLabel)
+                    } else {
+                        stringResource(R.string.now_playing_nothing)
+                    },
+                )
             }
         }
     }
 }
 
+/** "Spotify · Reproduciendo" o, sin app concreta, solo "Reproduciendo". */
+private fun headerText(sourceLabel: String?, status: String): String =
+    if (sourceLabel != null) "$sourceLabel · $status" else status
+
 @Composable
-private fun PlaybackStatus(isPlaying: Boolean) {
+private fun Header(icon: ImageVector, text: String) {
     // copy(alpha): el mismo color del texto, pero más tenue.
     val color = LocalContentColor.current.copy(alpha = 0.7f)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = if (isPlaying) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.size(16.dp),
-        )
+        Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
         Text(
-            text = stringResource(if (isPlaying) R.string.now_playing_playing else R.string.now_playing_paused),
+            text = text,
             style = MaterialTheme.typography.labelSmall,
             color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 4.dp),
         )
     }
 }
 
-@Preview(widthDp = 300, heightDp = 100)
+@Preview(widthDp = 300, heightDp = 90)
 @Composable
 private fun NowPlayingTilePreview() {
     STDeskTheme {
         NowPlayingTile(
-            NowPlaying(hasSession = true, title = "Ain't In LA", artist = "Beachcrimes", isPlaying = true),
+            nowPlaying = NowPlaying(hasSession = true, title = "Ain't In LA", artist = "Beachcrimes", isPlaying = true),
+            sourceLabel = "Spotify",
         )
+    }
+}
+
+@Preview(widthDp = 300, heightDp = 90)
+@Composable
+private fun NowPlayingTileClosedPreview() {
+    STDeskTheme {
+        NowPlayingTile(nowPlaying = null, sourceLabel = "Spotify")
     }
 }

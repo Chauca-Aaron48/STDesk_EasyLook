@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Todo lo que la app sabe del PC en este momento: nombre, layout y último valor de
@@ -76,8 +77,12 @@ class DeckRepository @Inject constructor(
         _deck.value = DeckState()
     }
 
-    /** Pide al PC que ejecute [action] (p. ej. "media.next"). False si no hay conexión. */
-    fun invoke(action: String): Boolean = connection.send(InvokeMessage(action = action))
+    /**
+     * Pide al PC que ejecute [action] (p. ej. "media.next") con sus [args] opcionales
+     * (p. ej. `{"source": "spotify"}`). False si no hay conexión.
+     */
+    fun invoke(action: String, args: JsonObject? = null): Boolean =
+        connection.send(InvokeMessage(action = action, args = args))
 
     /** La UI llama a esto después de mostrar [DeckState.lastError], para no mostrarlo dos veces. */
     fun clearError() {

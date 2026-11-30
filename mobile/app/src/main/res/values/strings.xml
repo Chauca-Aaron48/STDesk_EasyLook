@@ -32,6 +32,8 @@
 
   <!-- Widget de la canción actual -->
   <string name="now_playing_nothing">Nada sonando</string>
+  <!-- %1$s = nombre de la app, p. ej. "Spotify" -->
+  <string name="now_playing_app_closed">%1$s no está abierto</string>
   <string name="now_playing_playing">Reproduciendo</string>
   <string name="now_playing_paused">En pausa</string>
 </resources>

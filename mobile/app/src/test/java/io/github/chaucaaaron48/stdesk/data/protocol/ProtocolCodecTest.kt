@@ -68,12 +68,51 @@ class ProtocolCodecTest {
         val layout = (ProtocolCodec.decode(text) as LayoutMessage).layout
 
         assertEquals(4, layout.columns)
-        assertEquals(3, layout.rows)
-        assertTrue(layout.widgets.any { it is NowPlayingWidget && it.columnSpan == 3 })
         assertTrue(layout.widgets.any { it is ClockWidget })
-        val playPause = layout.widgets.single { it.id == "playPause" } as ButtonWidget
+
+        // Cada tarjeta de canción apunta a su app...
+        val cards = layout.widgets.filterIsInstance<NowPlayingWidget>()
+        assertEquals(setOf("spotify", "brave"), cards.mapNotNull { it.source }.toSet())
+        assertTrue(cards.all { it.state == Topics.MEDIA_NOW_PLAYING }) // respaldo para apps antiguas
+
+        // ...y sus botones envían la app en los argumentos.
+        val playPause = layout.widgets.single { it.id == "spotifyPlayPause" } as ButtonWidget
         assertEquals("media.playPause", playPause.action)
+        assertEquals("spotify", playPause.source)
         assertEquals(1, playPause.columnSpan) // valor por defecto: no viene en el JSON
+    }
+
+    @Test
+    fun `un boton sin args no tiene source`() {
+        val text = """
+            {"type":"layout","layout":{"columns":1,"rows":1,"widgets":[
+              {"id":"mute","type":"button","label":"Mute","action":"audio.toggleMute","column":0,"row":0}
+            ]}}
+        """
+
+        val button = (ProtocolCodec.decode(text) as LayoutMessage).layout.widgets.single() as ButtonWidget
+
+        assertNull(button.args)
+        assertNull(button.source)
+    }
+
+    @Test
+    fun `lee media sessions y busca la app como el servidor`() {
+        val text = """
+            {"type":"state","topic":"media.sessions","data":{"sessions":[
+              {"sourceApp":"Brave","title":"Ventana 1","isPlaying":false,"isCurrent":false},
+              {"sourceApp":"SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify","title":"Song","isPlaying":true,"isCurrent":false},
+              {"sourceApp":"Brave","title":"Ventana 2","isPlaying":true,"isCurrent":true}
+            ]}}
+        """
+
+        val state = ProtocolCodec.decode(text) as StateMessage
+        val sessions = ProtocolCodec.decodeMediaSessions(state.data)!!
+
+        assertEquals(Topics.MEDIA_SESSIONS, state.topic)
+        assertEquals("Song", sessions.find("SPOTIFY")?.title) // sin distinguir mayúsculas
+        assertEquals("Ventana 2", sessions.find("brave")?.title) // prefiere la actual
+        assertNull(sessions.find("vlc"))
     }
 
     @Test
