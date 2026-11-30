@@ -47,7 +47,7 @@ data class DeckState(
 @Singleton
 class DeckRepository @Inject constructor(
     private val connection: DeckConnection,
-    @param:ApplicationScope scope: CoroutineScope,
+    @ApplicationScope scope: CoroutineScope,
 ) {
     val connectionState: StateFlow<ConnectionState> = connection.state
 
@@ -78,6 +78,11 @@ class DeckRepository @Inject constructor(
 
     /** Pide al PC que ejecute [action] (p. ej. "media.next"). False si no hay conexión. */
     fun invoke(action: String): Boolean = connection.send(InvokeMessage(action = action))
+
+    /** La UI llama a esto después de mostrar [DeckState.lastError], para no mostrarlo dos veces. */
+    fun clearError() {
+        _deck.update { it.copy(lastError = null) }
+    }
 
     /**
      * Aplica un mensaje del PC al estado.

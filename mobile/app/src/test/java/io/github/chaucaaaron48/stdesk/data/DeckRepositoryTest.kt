@@ -1,20 +1,14 @@
 package io.github.chaucaaaron48.stdesk.data
 
-import io.github.chaucaaaron48.stdesk.data.connection.ConnectionState
-import io.github.chaucaaaron48.stdesk.data.connection.DeckConnection
-import io.github.chaucaaaron48.stdesk.data.protocol.ClientMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.DeckLayout
 import io.github.chaucaaaron48.stdesk.data.protocol.ErrorMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.HelloMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.InvokeMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.LayoutMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.ResultMessage
-import io.github.chaucaaaron48.stdesk.data.protocol.ServerMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.StateMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.Topics
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -30,28 +24,6 @@ import org.junit.Test
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeckRepositoryTest {
-
-    /** Conexión falsa: los tests deciden qué mensajes "llegan del PC". */
-    private class FakeDeckConnection : DeckConnection {
-        override val state = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected())
-        override val messages = MutableSharedFlow<ServerMessage>()
-        val connectedUrls = mutableListOf<String>()
-        val sent = mutableListOf<ClientMessage>()
-        var isOpen = true
-
-        override fun connect(url: String) {
-            connectedUrls += url
-        }
-
-        override fun disconnect() {
-            state.value = ConnectionState.Disconnected()
-        }
-
-        override fun send(message: ClientMessage): Boolean {
-            if (isOpen) sent += message
-            return isOpen
-        }
-    }
 
     private val connection = FakeDeckConnection()
 
@@ -103,6 +75,15 @@ class DeckRepositoryTest {
 
         assertEquals(true, sent)
         assertEquals(listOf(InvokeMessage(action = "media.playPause")), connection.sent)
+    }
+
+    @Test
+    fun `clearError borra el error ya mostrado`() = runRepositoryTest { repository ->
+        connection.messages.emit(ErrorMessage("Invalid message"))
+
+        repository.clearError()
+
+        assertNull(repository.deck.value.lastError)
     }
 
     @Test

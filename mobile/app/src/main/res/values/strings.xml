@@ -1,3 +1,37 @@
 <resources>
+  <!--
+    Textos visibles de la app. Tenerlos aquí (y no escritos en el código) permite
+    traducir la app añadiendo un values-en/strings.xml, sin tocar Kotlin.
+    %1$d = primer argumento, de tipo entero (como en printf de C).
+  -->
   <string name="app_name">STDesk</string>
+
+  <!-- Permiso de red local (Android 17+) -->
+  <string name="permission_title">Permite el acceso a la red local</string>
+  <string name="permission_explanation">STDesk necesita conectarse a tu PC a través de tu Wi-Fi. Sin este permiso, Android bloquea la conexión.</string>
+  <string name="permission_grant">Permitir</string>
+  <string name="permission_open_settings">Abrir ajustes</string>
+
+  <!-- Pantalla de conexión -->
+  <string name="connect_title">Conecta con tu PC</string>
+  <string name="connect_subtitle">Abre STDesk en el PC y escribe la IP que muestra la consola.</string>
+  <string name="connect_address_label">IP del PC</string>
+  <string name="connect_address_hint">En el emulador usa 10.0.2.2</string>
+  <string name="connect_button">Conectar</string>
+
+  <!-- Estado de la conexión -->
+  <string name="status_connected">Conectado</string>
+  <string name="status_connecting">Conectando…</string>
+  <string name="status_retrying">Sin conexión · reintentando en %1$d s</string>
+  <string name="status_disconnected">Desconectado</string>
+
+  <!-- Pantalla del deck -->
+  <string name="deck_disconnect">Desconectar</string>
+  <string name="deck_waiting_layout">Esperando el diseño del PC…</string>
+  <string name="deck_unsupported_protocol">Este PC usa una versión del protocolo que esta app no entiende. Actualiza la app o el servidor.</string>
+
+  <!-- Widget de la canción actual -->
+  <string name="now_playing_nothing">Nada sonando</string>
+  <string name="now_playing_playing">Reproduciendo</string>
+  <string name="now_playing_paused">En pausa</string>
 </resources>

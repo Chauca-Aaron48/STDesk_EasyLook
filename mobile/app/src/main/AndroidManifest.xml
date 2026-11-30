@@ -6,14 +6,20 @@
   <uses-permission android:name="android.permission.INTERNET" />
 
   <!--
+    Desde Android 17 (API 37), conectarse a otro dispositivo de la red local
+    (como el PC) requiere este permiso, que el usuario debe aceptar en un diálogo.
+    En versiones anteriores no existe y se ignora.
+  -->
+  <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+  <!--
     name: la clase Application con @HiltAndroidApp (contenedor de dependencias).
-    usesCleartextTraffic: desde Android 9 se bloquea el tráfico sin cifrar
-    (ws://, http://). El servidor vive en la red local y no usa TLS, así que
-    se permite de forma explícita.
+    networkSecurityConfig: permite ws:// sin cifrar hacia el PC de la red local
+    (ver res/xml/network_security_config.xml).
   -->
   <application
     android:name=".StDeskApplication"
-    android:usesCleartextTraffic="true"
+    android:networkSecurityConfig="@xml/network_security_config"
     android:allowBackup="true"
     android:dataExtractionRules="@xml/data_extraction_rules"
     android:fullBackupContent="@xml/backup_rules"
@@ -25,7 +31,6 @@
     <activity
       android:name=".MainActivity"
       android:exported="true"
-      android:label="@string/app_name"
       android:theme="@style/Theme.STDesk"
       android:windowSoftInputMode="adjustResize">
       <intent-filter>
