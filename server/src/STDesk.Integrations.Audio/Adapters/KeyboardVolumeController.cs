@@ -9,7 +9,7 @@ namespace STDesk.Integrations.Audio.Adapters;
 /// <remarks>
 /// Ventaja: Windows muestra su propio indicador de volumen, igual que con un teclado real.
 /// Limitación: solo sube/baja en pasos de 2 %; no puede leer ni fijar un nivel exacto.
-/// Ese caso lo cubrirá un futuro <c>CoreAudioVolumeController</c> que implemente la misma interfaz.
+/// El volumen exacto de cada app lo cubre <see cref="CoreAudioSessionController"/>.
 /// </remarks>
 internal sealed class KeyboardVolumeController : IVolumeController
 {

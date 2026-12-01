@@ -83,8 +83,34 @@ data class NowPlayingWidget(
     val source: String? = null,
 ) : Widget
 
-/** Nombre del argumento de las acciones media.* que indica la app (ver PROTOCOL.md). */
+/**
+ * Volumen de una app (su barra en el mezclador de Windows), tomado del topic
+ * "audio.sessions". Deslizar envía [AudioActions.SET_VOLUME]; el altavoz, [AudioActions.TOGGLE_MUTE].
+ *
+ * [source] es obligatorio: un widget "volume" sin él no se entiende y se ignora.
+ */
+@Serializable
+@SerialName("volume")
+data class VolumeWidget(
+    override val id: String,
+    override val column: Int,
+    override val row: Int,
+    override val columnSpan: Int = 1,
+    override val rowSpan: Int = 1,
+    val source: String,
+) : Widget
+
+/** Nombre del argumento de las acciones media.* y audio.* que indica la app (ver PROTOCOL.md). */
 const val SOURCE_ARGUMENT = "source"
+
+/** Acciones de audio que la app envía por su cuenta (sin que vengan en el layout). */
+object AudioActions {
+    const val SET_VOLUME = "audio.setVolume"
+    const val TOGGLE_MUTE = "audio.toggleMute"
+
+    /** Argumento de [SET_VOLUME]: nivel de 0 a 100. */
+    const val LEVEL_ARGUMENT = "level"
+}
 
 /** Lee un campo de texto de un objeto JSON; null si no existe o no es texto. */
 private fun JsonObject.stringOrNull(key: String): String? =

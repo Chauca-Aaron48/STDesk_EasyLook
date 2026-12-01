@@ -1,5 +1,5 @@
 <!--
-  Integración "audio": volumen del sistema.
+  Integración "audio": volumen general y volumen de cada app (mezclador de Windows).
   (No se llama "System" a propósito: "STDesk.Integrations.System" taparía el namespace
   System de .NET dentro del proyecto y causaría errores de compilación muy confusos.)
 -->
@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 
 </Project>

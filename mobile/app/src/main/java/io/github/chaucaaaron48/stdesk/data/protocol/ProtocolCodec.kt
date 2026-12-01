@@ -59,6 +59,9 @@ object ProtocolCodec {
     /** Convierte los datos del topic "media.sessions" a [MediaSessions]; `null` si no encajan. */
     fun decodeMediaSessions(data: JsonElement): MediaSessions? = decodeOrNull(MediaSessions.serializer(), data)
 
+    /** Convierte los datos del topic "audio.sessions" a [AudioSessions]; `null` si no encajan. */
+    fun decodeAudioSessions(data: JsonElement): AudioSessions? = decodeOrNull(AudioSessions.serializer(), data)
+
     /**
      * Convierte JSON a [T] sin lanzar excepciones.
      *

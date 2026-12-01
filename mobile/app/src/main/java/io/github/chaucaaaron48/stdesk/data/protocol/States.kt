@@ -7,6 +7,7 @@ object Topics {
     // Convención de Kotlin: las constantes (`const val`) van en MAYÚSCULAS_CON_GUIONES.
     const val MEDIA_NOW_PLAYING = "media.nowPlaying"
     const val MEDIA_SESSIONS = "media.sessions"
+    const val AUDIO_SESSIONS = "audio.sessions"
 }
 
 /**
@@ -64,3 +65,33 @@ data class MediaSession(
         sourceApp = sourceApp,
     )
 }
+
+/** Datos del topic [Topics.AUDIO_SESSIONS]: el volumen de cada app del mezclador de Windows. */
+@Serializable
+data class AudioSessions(
+    val sessions: List<AudioSession> = emptyList(),
+) {
+    /**
+     * Sesión de la app indicada por [source], o null si no tiene audio.
+     *
+     * Misma regla que el servidor: se prefiere el nombre exacto ("brave" antes que
+     * "BraveUpdate") y, si no hay, el primero que lo contiene, sin distinguir mayúsculas.
+     */
+    fun find(source: String): AudioSession? {
+        val matches = sessions.filter { it.app.contains(source, ignoreCase = true) }
+        return matches.firstOrNull { it.app.equals(source, ignoreCase = true) } ?: matches.firstOrNull()
+    }
+}
+
+/**
+ * Una app del mezclador de volumen (una entrada de [AudioSessions]).
+ *
+ * @property app nombre del proceso ("Spotify", "brave").
+ * @property level volumen de 0 a 100, relativo al volumen general.
+ */
+@Serializable
+data class AudioSession(
+    val app: String = "",
+    val level: Int = 0,
+    val isMuted: Boolean = false,
+)
