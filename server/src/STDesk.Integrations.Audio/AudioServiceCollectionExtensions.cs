@@ -14,8 +14,10 @@ public static class AudioServiceCollectionExtensions
     {
         services.AddWindowsPlatform();
 
-        // Para pasar a Core Audio en el futuro, solo cambia esta línea.
+        // Volumen general con teclas (Windows muestra su indicador) y volumen de cada app
+        // con Core Audio. Son puertos distintos: cada uno se podría sustituir por separado.
         services.TryAddSingleton<IVolumeController, KeyboardVolumeController>();
+        services.TryAddSingleton<IAudioSessionController, CoreAudioSessionController>();
 
         services.AddSingleton<IIntegration, AudioIntegration>();
         return services;

@@ -36,4 +36,9 @@
   <string name="now_playing_app_closed">%1$s no está abierto</string>
   <string name="now_playing_playing">Reproduciendo</string>
   <string name="now_playing_paused">En pausa</string>
+
+  <!-- Widget de volumen de una app. %1$s = nombre de la app -->
+  <string name="volume_description">Volumen de %1$s</string>
+  <string name="volume_mute">Silenciar</string>
+  <string name="volume_unmute">Activar sonido</string>
 </resources>

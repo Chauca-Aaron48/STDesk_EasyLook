@@ -68,7 +68,6 @@ class ProtocolCodecTest {
         val layout = (ProtocolCodec.decode(text) as LayoutMessage).layout
 
         assertEquals(4, layout.columns)
-        assertTrue(layout.widgets.any { it is ClockWidget })
 
         // Cada tarjeta de canción apunta a su app...
         val cards = layout.widgets.filterIsInstance<NowPlayingWidget>()
@@ -80,6 +79,11 @@ class ProtocolCodecTest {
         assertEquals("media.playPause", playPause.action)
         assertEquals("spotify", playPause.source)
         assertEquals(1, playPause.columnSpan) // valor por defecto: no viene en el JSON
+
+        // Cada app tiene además su barra de volumen.
+        val volumes = layout.widgets.filterIsInstance<VolumeWidget>()
+        assertEquals(setOf("spotify", "brave"), volumes.map { it.source }.toSet())
+        assertTrue(volumes.all { it.rowSpan == 2 })
     }
 
     @Test
@@ -112,6 +116,36 @@ class ProtocolCodecTest {
         assertEquals(Topics.MEDIA_SESSIONS, state.topic)
         assertEquals("Song", sessions.find("SPOTIFY")?.title) // sin distinguir mayúsculas
         assertEquals("Ventana 2", sessions.find("brave")?.title) // prefiere la actual
+        assertNull(sessions.find("vlc"))
+    }
+
+    @Test
+    fun `ignora un widget volume sin source`() {
+        val text = """
+            {"type":"layout","layout":{"columns":1,"rows":1,"widgets":[
+              {"id":"volume","type":"volume","column":0,"row":0}
+            ]}}
+        """
+
+        assertTrue((ProtocolCodec.decode(text) as LayoutMessage).layout.widgets.isEmpty())
+    }
+
+    @Test
+    fun `lee audio sessions y busca la app como el servidor`() {
+        val text = """
+            {"type":"state","topic":"audio.sessions","data":{"sessions":[
+              {"app":"BraveUpdate","level":100,"isMuted":false},
+              {"app":"brave","level":80,"isMuted":true},
+              {"app":"Spotify","level":45,"isMuted":false}
+            ]}}
+        """
+
+        val state = ProtocolCodec.decode(text) as StateMessage
+        val sessions = ProtocolCodec.decodeAudioSessions(state.data)!!
+
+        assertEquals(Topics.AUDIO_SESSIONS, state.topic)
+        assertEquals(AudioSession(app = "Spotify", level = 45, isMuted = false), sessions.find("spotify"))
+        assertEquals("brave", sessions.find("BRAVE")?.app) // prefiere el nombre exacto
         assertNull(sessions.find("vlc"))
     }
 

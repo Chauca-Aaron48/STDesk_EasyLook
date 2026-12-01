@@ -11,6 +11,8 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.chaucaaaron48.stdesk.data.protocol.AudioActions
+import io.github.chaucaaaron48.stdesk.data.protocol.AudioSessions
 import io.github.chaucaaaron48.stdesk.data.protocol.ButtonWidget
 import io.github.chaucaaaron48.stdesk.data.protocol.ClockWidget
 import io.github.chaucaaaron48.stdesk.data.protocol.DeckLayout
@@ -18,13 +20,18 @@ import io.github.chaucaaaron48.stdesk.data.protocol.MediaSessions
 import io.github.chaucaaaron48.stdesk.data.protocol.NowPlaying
 import io.github.chaucaaaron48.stdesk.data.protocol.NowPlayingWidget
 import io.github.chaucaaaron48.stdesk.data.protocol.ProtocolCodec
+import io.github.chaucaaaron48.stdesk.data.protocol.SOURCE_ARGUMENT
 import io.github.chaucaaaron48.stdesk.data.protocol.Topics
+import io.github.chaucaaaron48.stdesk.data.protocol.VolumeWidget
 import io.github.chaucaaaron48.stdesk.data.protocol.Widget
 import io.github.chaucaaaron48.stdesk.ui.deck.widgets.ClockTile
 import io.github.chaucaaaron48.stdesk.ui.deck.widgets.DeckButton
 import io.github.chaucaaaron48.stdesk.ui.deck.widgets.NowPlayingTile
+import io.github.chaucaaaron48.stdesk.ui.deck.widgets.VolumeTile
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * Dibuja la cuadrícula del layout: cada widget se coloca en su celda
@@ -49,6 +56,7 @@ fun DeckGrid(
         current = topics[Topics.MEDIA_NOW_PLAYING]?.let(ProtocolCodec::decodeNowPlaying),
         sessions = topics[Topics.MEDIA_SESSIONS]?.let(ProtocolCodec::decodeMediaSessions),
     )
+    val audio = topics[Topics.AUDIO_SESSIONS]?.let(ProtocolCodec::decodeAudioSessions)
 
     // BoxWithConstraints: da acceso al espacio disponible (maxWidth, maxHeight)
     // para calcular el tamaño de las celdas.
@@ -73,6 +81,7 @@ fun DeckGrid(
                             widget = widget,
                             topics = topics,
                             media = media,
+                            audio = audio,
                             enabled = enabled,
                             onInvoke = onInvoke,
                         )
@@ -115,6 +124,7 @@ private fun WidgetContent(
     widget: Widget,
     topics: Map<String, JsonElement>,
     media: MediaState,
+    audio: AudioSessions?,
     enabled: Boolean,
     onInvoke: (action: String, args: JsonObject?) -> Unit,
 ) {
@@ -138,6 +148,25 @@ private fun WidgetContent(
         )
 
         is ClockWidget -> ClockTile(format = widget.format)
+
+        // Sin "audio.sessions" (servidor antiguo) la sesión es null y la barra sale desactivada.
+        is VolumeWidget -> VolumeTile(
+            sourceLabel = displayName(widget.source),
+            session = audio?.find(widget.source),
+            enabled = enabled,
+            onLevelChange = { level ->
+                onInvoke(
+                    AudioActions.SET_VOLUME,
+                    buildJsonObject {
+                        put(SOURCE_ARGUMENT, widget.source)
+                        put(AudioActions.LEVEL_ARGUMENT, level)
+                    },
+                )
+            },
+            onToggleMute = {
+                onInvoke(AudioActions.TOGGLE_MUTE, buildJsonObject { put(SOURCE_ARGUMENT, widget.source) })
+            },
+        )
     }
 }
 
