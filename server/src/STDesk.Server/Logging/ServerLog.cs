@@ -46,4 +46,11 @@ internal static partial class ServerLog
 
     [LoggerMessage(EventId = 302, Level = LogLevel.Error, Message = "Action {ActionId} failed")]
     public static partial void ActionFailed(this ILogger logger, Exception exception, string actionId);
+
+    // ── Vídeo ────────────────────────────────────────────────────────────────
+    [LoggerMessage(EventId = 400, Level = LogLevel.Information, Message = "{RemoteAddress} opened video {SourceId}")]
+    public static partial void VideoClientConnected(this ILogger logger, string remoteAddress, string sourceId);
+
+    [LoggerMessage(EventId = 401, Level = LogLevel.Information, Message = "{RemoteAddress} closed video {SourceId}")]
+    public static partial void VideoClientDisconnected(this ILogger logger, string remoteAddress, string sourceId);
 }

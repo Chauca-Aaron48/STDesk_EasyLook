@@ -54,6 +54,9 @@ val CardShape = RoundedCornerShape(30.dp)
 /**
  * Tarjeta de una app en el carrusel: logo, carátula, título, artista y controles.
  * Al tocarla (fuera de los botones) se abre la tarjeta ampliada.
+ *
+ * @param onOpenPip abre el vídeo de la ventana flotante de esta app; null si no tiene
+ * ninguna abierta (entonces no se muestra el botón).
  */
 @Composable
 fun MediaCard(
@@ -64,6 +67,7 @@ fun MediaCard(
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenPip: (() -> Unit)? = null,
 ) {
     val shared = sharedCardModifiers(session.appKey, CardShape)
     val artwork = rememberArtwork(session.artworkId)
@@ -80,7 +84,8 @@ fun MediaCard(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .padding(start = 21.dp, top = 25.dp, end = 16.dp)
+                // Con el botón de imagen en imagen, el texto deja libre su esquina.
+                .padding(start = 21.dp, top = 25.dp, end = if (onOpenPip != null) 16.dp + RoundButtonSize else 16.dp)
                 .height(ARTWORK_SIZE),
         ) {
             Artwork(artwork = artwork, size = ARTWORK_SIZE, modifier = shared.artwork)
@@ -98,6 +103,15 @@ fun MediaCard(
             appIconId = session.appIconId,
             modifier = Modifier.offset(x = 9.dp, y = 3.dp).then(shared.logo).size(LOGO_SIZE),
         )
+
+        if (onOpenPip != null) {
+            PipButton(
+                onClick = onOpenPip,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = RoundButtonEdgePadding, end = RoundButtonEdgePadding),
+            )
+        }
 
         MediaControls(
             isPlaying = session.isPlaying,

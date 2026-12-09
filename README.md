@@ -26,6 +26,7 @@ server/
 │   ├── STDesk.Platform.Windows/      Adaptadores Win32 compartidos (SendInput)
 │   ├── STDesk.Integrations.Media/    Plugin: reproducción y canción actual (Windows Media Session API)
 │   ├── STDesk.Integrations.Audio/    Plugin: volumen del sistema
+│   ├── STDesk.Integrations.PictureInPicture/  Plugin: ventana flotante del navegador en el móvil
 │   └── STDesk.Server/                Host: WebSocket, protocolo, estado, despacho de acciones
 └── tests/                            xUnit
 protocol/PROTOCOL.md                  Contrato de mensajes entre PC y móvil (v1)

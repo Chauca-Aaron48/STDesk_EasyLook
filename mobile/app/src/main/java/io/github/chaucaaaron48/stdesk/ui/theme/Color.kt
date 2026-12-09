@@ -31,6 +31,12 @@ object StDeskColors {
     /** Botones de reproducción y pista de las barras. */
     val Control = Color(0xFFD9D9D9)
 
+    /** Fondo de los botones redondos de las esquinas (cerrar, imagen en imagen): negro al 20 %. */
+    val RoundButton = Color(0x33000000)
+
+    /** Fondo del botón de cerrar mientras se presiona. */
+    val CloseButtonPressed = Color(0xFFE5484D)
+
     /** Parte rellena de la barra de volumen (negro al 69 %). */
     val VolumeFill = Color(0xB0121212)
 

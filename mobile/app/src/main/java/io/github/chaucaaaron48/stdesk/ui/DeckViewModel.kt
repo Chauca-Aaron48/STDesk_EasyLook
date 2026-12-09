@@ -9,6 +9,7 @@ import io.github.chaucaaaron48.stdesk.data.connection.ConnectionState
 import io.github.chaucaaaron48.stdesk.data.artwork.ArtworkLoader
 import io.github.chaucaaaron48.stdesk.data.settings.AddressStore
 import io.github.chaucaaaron48.stdesk.data.settings.AppOrderStore
+import io.github.chaucaaaron48.stdesk.data.video.VideoStreamClient
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,6 +45,8 @@ class DeckViewModel @Inject constructor(
     private val appOrderStore: AppOrderStore,
     /** Descarga las carátulas; la UI lo usa directamente porque cada tarjeta pide la suya. */
     val artworkLoader: ArtworkLoader,
+    /** Recibe el vídeo de la ventana flotante; lo usa directamente el reproductor. */
+    val videoStreamClient: VideoStreamClient,
 ) : ViewModel() {
 
     /**

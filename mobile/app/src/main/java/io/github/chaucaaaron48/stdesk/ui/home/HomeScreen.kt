@@ -72,6 +72,7 @@ import io.github.chaucaaaron48.stdesk.data.protocol.ProtocolCodec
 import io.github.chaucaaaron48.stdesk.data.protocol.SOURCE_ARGUMENT
 import io.github.chaucaaaron48.stdesk.data.protocol.Topics
 import io.github.chaucaaaron48.stdesk.data.protocol.sortedByOrder
+import io.github.chaucaaaron48.stdesk.data.video.VideoStreamClient
 import io.github.chaucaaaron48.stdesk.ui.DeckUiState
 import io.github.chaucaaaron48.stdesk.ui.common.ArtworkSource
 import io.github.chaucaaaron48.stdesk.ui.common.ENTRANCE_TOTAL_MILLIS
@@ -82,6 +83,7 @@ import io.github.chaucaaaron48.stdesk.ui.common.LocalArtworkSource
 import io.github.chaucaaaron48.stdesk.ui.common.LocalSharedTransitionScope
 import io.github.chaucaaaron48.stdesk.ui.common.connectionLabel
 import io.github.chaucaaaron48.stdesk.ui.common.staggeredEntrance
+import io.github.chaucaaaron48.stdesk.ui.pip.PipPlayerScreen
 import io.github.chaucaaaron48.stdesk.ui.theme.StDeskColors
 import io.github.chaucaaaron48.stdesk.ui.theme.StDeskMotion
 import kotlin.coroutines.cancellation.CancellationException
@@ -116,6 +118,7 @@ fun HomeScreen(
     state: DeckUiState,
     appOrder: List<String>,
     artworkLoader: ArtworkLoader,
+    videoStreamClient: VideoStreamClient,
     onInvoke: (action: String, args: JsonObject?) -> Unit,
     onReorder: (List<String>) -> Unit,
     onDisconnect: () -> Unit,
@@ -133,16 +136,26 @@ fun HomeScreen(
         mediaTopic?.let(ProtocolCodec::decodeMediaSessions)?.byApp().orEmpty().sortedByOrder(appOrder)
     }
     val audio = remember(audioTopic) { audioTopic?.let(ProtocolCodec::decodeAudioSessions) }
+    // Ventana flotante del navegador abierta en el PC; null si no hay ninguna.
+    val pipTopic = topics[Topics.PIP_WINDOW]
+    val pip = remember(pipTopic) { pipTopic?.let(ProtocolCodec::decodePipWindow)?.takeIf { it.isOpen } }
     val enabled = state.connection is ConnectionState.Connected
 
     // Estado de la pantalla. rememberSaveable lo conserva aunque Android recree la Activity.
     var openAppKey by rememberSaveable { mutableStateOf<String?>(null) }
     var isLocked by rememberSaveable { mutableStateOf(false) }
+    var isPipPlayerOpen by rememberSaveable { mutableStateOf(false) }
+
+    // Si se cierra la ventana flotante en el PC, el reproductor se cierra solo.
+    LaunchedEffect(pip) {
+        if (pip == null) isPipPlayerOpen = false
+    }
 
     // Cada toque reinicia la cuenta atrás del reloj (LaunchedEffect se relanza al cambiar la clave).
+    // Mientras se ve el vídeo, el reloj no aparece.
     var touchCount by remember { mutableIntStateOf(0) }
-    LaunchedEffect(isLocked, touchCount) {
-        if (!isLocked) {
+    LaunchedEffect(isLocked, touchCount, isPipPlayerOpen) {
+        if (!isLocked && !isPipPlayerOpen) {
             delay(INACTIVITY_TIMEOUT_MILLIS)
             isLocked = true
         }
@@ -215,6 +228,8 @@ fun HomeScreen(
                             onOpen = { openAppKey = it.appKey },
                             onInvoke = ::invokeFor,
                             onReorder = onReorder,
+                            pipAppKey = pip?.sourceApp,
+                            onOpenPip = { isPipPlayerOpen = true },
                             onLock = { isLocked = true },
                             onDisconnect = onDisconnect,
                             modifier = Modifier
@@ -253,6 +268,7 @@ fun HomeScreen(
                                             )
                                         },
                                         onToggleMute = { invokeFor(appKey, AudioActions.TOGGLE_MUTE) },
+                                        onOpenPip = { isPipPlayerOpen = true }.takeIf { appKey == pip?.sourceApp },
                                     )
                                 }
                             }
@@ -279,6 +295,26 @@ fun HomeScreen(
                     .padding(top = 8.dp),
             ) {
                 ConnectionBanner(state.connection)
+            }
+
+            // Reproductor de la ventana flotante, a pantalla completa encima de la Home.
+            val playerPip = pip
+            AnimatedVisibility(
+                visible = isPipPlayerOpen && playerPip != null && httpBaseUrl != null,
+                enter = fadeIn(StDeskMotion.effects()),
+                exit = fadeOut(StDeskMotion.fastEffects()),
+            ) {
+                if (playerPip != null && httpBaseUrl != null) {
+                    PipPlayerScreen(
+                        pip = playerPip,
+                        session = sessions.firstOrNull { it.appKey == playerPip.sourceApp },
+                        httpBaseUrl = httpBaseUrl,
+                        videoStreamClient = videoStreamClient,
+                        enabled = enabled,
+                        onInvoke = { action -> invokeFor(playerPip.sourceApp, action) },
+                        onClose = { isPipPlayerOpen = false },
+                    )
+                }
             }
 
             ErrorSnackbar(
@@ -314,6 +350,8 @@ private fun HomeContent(
     onOpen: (MediaSession) -> Unit,
     onInvoke: (appKey: String, action: String) -> Unit,
     onReorder: (List<String>) -> Unit,
+    pipAppKey: String?,
+    onOpenPip: () -> Unit,
     onLock: () -> Unit,
     onDisconnect: () -> Unit,
     modifier: Modifier = Modifier,
@@ -369,6 +407,8 @@ private fun HomeContent(
                                         onPrevious = { onInvoke(session.appKey, MediaActions.PREVIOUS) },
                                         onPlayPause = { onInvoke(session.appKey, MediaActions.PLAY_PAUSE) },
                                         onNext = { onInvoke(session.appKey, MediaActions.NEXT) },
+                                        // Solo el navegador que tiene la ventana flotante abierta.
+                                        onOpenPip = onOpenPip.takeIf { session.appKey == pipAppKey },
                                     )
                                 }
                             }

@@ -18,6 +18,7 @@
     <ProjectReference Include="..\STDesk.Core\STDesk.Core.csproj" />
     <ProjectReference Include="..\STDesk.Integrations.Media\STDesk.Integrations.Media.csproj" />
     <ProjectReference Include="..\STDesk.Integrations.Audio\STDesk.Integrations.Audio.csproj" />
+    <ProjectReference Include="..\STDesk.Integrations.PictureInPicture\STDesk.Integrations.PictureInPicture.csproj" />
   </ItemGroup>
 
   <ItemGroup>
