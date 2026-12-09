@@ -52,6 +52,7 @@ fun StDeskApp(viewModel: DeckViewModel = hiltViewModel()) {
                 state = uiState,
                 appOrder = appOrder,
                 artworkLoader = viewModel.artworkLoader,
+                videoStreamClient = viewModel.videoStreamClient,
                 onInvoke = viewModel::invoke, // `::` = referencia a función (como &Clase::metodo en C++)
                 onReorder = viewModel::reorderApps,
                 onDisconnect = viewModel::disconnect,

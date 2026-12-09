@@ -43,4 +43,14 @@
   <string name="volume_description">Volumen de %1$s</string>
   <string name="volume_mute">Silenciar</string>
   <string name="volume_unmute">Activar sonido</string>
+
+  <!-- Tarjeta ampliada -->
+  <string name="detail_close">Cerrar</string>
+
+  <!-- Ventana flotante (imagen en imagen) del navegador del PC -->
+  <string name="pip_open">Ver la ventana flotante en el móvil</string>
+  <string name="pip_close">Cerrar el vídeo</string>
+  <string name="pip_ended">La ventana flotante se cerró</string>
+  <string name="pip_failed">Se cortó el vídeo</string>
+  <string name="pip_retry">Reintentar</string>
 </resources>

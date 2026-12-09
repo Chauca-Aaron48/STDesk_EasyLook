@@ -11,6 +11,7 @@ using STDesk.Core.Assets;
 using STDesk.Core.State;
 using STDesk.Integrations.Audio;
 using STDesk.Integrations.Media;
+using STDesk.Integrations.PictureInPicture;
 using STDesk.Server.Actions;
 using STDesk.Server.Assets;
 using STDesk.Server.Configuration;
@@ -18,6 +19,7 @@ using STDesk.Server.Connections;
 using STDesk.Server.Hosting;
 using STDesk.Server.Integrations;
 using STDesk.Server.State;
+using STDesk.Server.Video;
 using STDesk.Server.WebSockets;
 
 // Los títulos de canciones pueden traer tildes, emojis, japonés... La consola de Windows usa
@@ -63,6 +65,10 @@ builder.Services.AddHostedService<IntegrationHost>();
 // UNA línea aquí. El resto del núcleo no se toca.
 builder.Services.AddMediaIntegration();
 builder.Services.AddAudioIntegration();
+builder.Services.AddPictureInPictureIntegration();
+
+// Vídeo en directo que ofrecen las integraciones (p. ej. la ventana flotante del navegador).
+builder.Services.AddSingleton<VideoEndpoint>();
 
 // ── Pipeline HTTP ────────────────────────────────────────────────────────────
 var app = builder.Build();
@@ -92,6 +98,9 @@ app.MapGet("/assets/{id}", (string id, MemoryAssetStore store, HttpContext conte
 
 // El endpoint WebSocket: la instancia de WebSocketEndpoint la entrega el contenedor.
 app.Map(serverOptions.WebSocketPath, (HttpContext context, WebSocketEndpoint endpoint) => endpoint.HandleAsync(context));
+
+// Vídeo de una integración: cada fotograma es un mensaje binario con un JPEG.
+app.Map("/video/{id}", (string id, HttpContext context, VideoEndpoint endpoint) => endpoint.HandleAsync(context, id));
 
 app.Lifetime.ApplicationStarted.Register(() =>
     StartupBanner.Print(app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("STDesk"), serverOptions));

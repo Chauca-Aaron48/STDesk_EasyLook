@@ -31,6 +31,7 @@ El servidor usa **C#, ASP.NET Core y .NET 10**, con una arquitectura de **microk
 | [STDesk.Server](server/src/STDesk.Server) | Abre el WebSocket, dirige cada acción al plugin correspondiente y distribuye el estado a los clientes. |
 | [STDesk.Integrations.Media](server/src/STDesk.Integrations.Media) | Lee las sesiones multimedia de Windows, publica los datos de reproducción y controla la pista anterior, la siguiente y la reproducción o pausa. |
 | [STDesk.Integrations.Audio](server/src/STDesk.Integrations.Audio) | Usa Core Audio para leer y controlar el volumen y el silencio por aplicación. Para el volumen general simula las teclas de Windows. |
+| [STDesk.Integrations.PictureInPicture](server/src/STDesk.Integrations.PictureInPicture) | Detecta la ventana flotante (imagen en imagen) del navegador y la retransmite al teléfono como JPEG con Windows.Graphics.Capture. |
 | [STDesk.Platform.Windows](server/src/STDesk.Platform.Windows) | Proporciona el adaptador Win32 compartido que simula pulsaciones mediante `SendInput`. |
 
 Los plugins usan **puertos y adaptadores**. La lógica de Media depende de `IMediaController` y la de Audio depende de `IVolumeController` e `IAudioSessionController`. Esto permite probar las integraciones con implementaciones simuladas y cambiar el acceso a Windows sin modificar su lógica. [Puertos de Media](server/src/STDesk.Integrations.Media/Ports) · [Puertos de Audio](server/src/STDesk.Integrations.Audio/Ports)
@@ -53,7 +54,7 @@ La app usa **Kotlin, Jetpack Compose y MVVM con repositorio**. Hilt configura la
 3. Al pulsar «Siguiente» en una tarjeta, Android envía `invoke` con la acción `media.next` y la aplicación de destino en `source`. El servidor dirige la orden al plugin Media.
 4. El PC devuelve un mensaje `result` con el resultado de la orden. Los cambios de reproducción o volumen se publican mediante `state`.
 
-Los temas actuales incluyen `media.nowPlaying` para la sesión activa, `media.sessions` para las sesiones multimedia y `audio.sessions` para el nivel y el silencio por aplicación. [Protocolo v1](protocol/PROTOCOL.md)
+Los temas actuales incluyen `media.nowPlaying` para la sesión activa, `media.sessions` para las sesiones multimedia y `audio.sessions` para el nivel y el silencio por aplicación, y `pip.window` para la ventana flotante del navegador. El vídeo de esa ventana va por un WebSocket aparte, `/video/pip`, para no retrasar los mensajes de estado. [Protocolo v1](protocol/PROTOCOL.md)
 
 ## Estado de la rama `disenioApp`
 

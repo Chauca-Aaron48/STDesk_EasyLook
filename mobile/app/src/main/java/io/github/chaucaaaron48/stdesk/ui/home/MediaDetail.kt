@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,6 +65,8 @@ import io.github.chaucaaaron48.stdesk.ui.theme.StDeskType
  * Ocupa toda la pantalla; tocar fuera de la tarjeta (o el gesto "atrás") la cierra.
  *
  * @param audio volumen de la app en el mezclador de Windows; null si no tiene sesión de audio.
+ * @param onOpenPip abre el vídeo de la ventana flotante de esta app; null si no tiene
+ * ninguna abierta (entonces no se muestra el botón).
  */
 @Composable
 fun MediaDetail(
@@ -77,6 +80,7 @@ fun MediaDetail(
     onVolumeChange: (Int) -> Unit,
     onToggleMute: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenPip: (() -> Unit)? = null,
 ) {
     val artwork = rememberArtwork(session.artworkId)
     val artworkColor = artwork?.color?.let { Color(it) }
@@ -127,6 +131,20 @@ fun MediaDetail(
                 appIconId = session.appIconId,
                 modifier = Modifier.offset(x = 20.dp, y = 7.dp).then(shared.logo).size(LOGO_SIZE),
             )
+
+            // Arriba a la derecha: imagen en imagen (como en el panel multimedia del navegador) y
+            // cerrar, que siempre está para no depender de tocar fuera de la tarjeta.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = RoundButtonEdgePadding, end = RoundButtonEdgePadding),
+            ) {
+                if (onOpenPip != null) {
+                    PipButton(onClick = onOpenPip)
+                }
+                CloseButton(description = stringResource(R.string.detail_close), onClick = onClose)
+            }
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,

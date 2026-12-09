@@ -8,7 +8,30 @@ object Topics {
     const val MEDIA_NOW_PLAYING = "media.nowPlaying"
     const val MEDIA_SESSIONS = "media.sessions"
     const val AUDIO_SESSIONS = "audio.sessions"
+    const val PIP_WINDOW = "pip.window"
 }
+
+/** Fuentes de vídeo del PC, en `/video/{id}`. */
+object VideoSources {
+    /** La ventana flotante (imagen en imagen) del navegador. */
+    const val PIP = "pip"
+}
+
+/**
+ * Datos del topic [Topics.PIP_WINDOW]: si hay una ventana flotante de imagen en imagen
+ * abierta en el PC que se pueda ver en el teléfono.
+ *
+ * @property sourceApp navegador que la abrió ("brave"); sirve de `source` para las
+ * acciones `media.*` (pausar el vídeo).
+ */
+@Serializable
+data class PipWindow(
+    val isOpen: Boolean = false,
+    val sourceApp: String = "",
+    val title: String = "",
+    val width: Int = 0,
+    val height: Int = 0,
+)
 
 /**
  * Datos del topic [Topics.MEDIA_NOW_PLAYING]: lo que suena en el PC.

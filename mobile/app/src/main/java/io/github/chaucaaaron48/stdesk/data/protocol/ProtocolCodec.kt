@@ -62,6 +62,9 @@ object ProtocolCodec {
     /** Convierte los datos del topic "audio.sessions" a [AudioSessions]; `null` si no encajan. */
     fun decodeAudioSessions(data: JsonElement): AudioSessions? = decodeOrNull(AudioSessions.serializer(), data)
 
+    /** Convierte los datos del topic "pip.window" a [PipWindow]; `null` si no encajan. */
+    fun decodePipWindow(data: JsonElement): PipWindow? = decodeOrNull(PipWindow.serializer(), data)
+
     /**
      * Convierte JSON a [T] sin lanzar excepciones.
      *

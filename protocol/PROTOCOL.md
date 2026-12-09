@@ -150,6 +150,25 @@ GET http://192.168.1.20:8765/assets/3f9a1c0be27d4e81
 
 La respuesta trae la imagen con su `Content-Type` (normalmente `image/png` o `image/jpeg`), o `404` si ya no existe. El id se calcula a partir del contenido: la misma imagen siempre tiene la misma URL, así que el teléfono puede guardarla en caché sin límite de tiempo. El servidor solo conserva las últimas 64 imágenes.
 
+### Vídeo en directo: `/video/{id}`
+
+Algunas integraciones emiten vídeo, por ejemplo la ventana flotante (imagen en imagen) del navegador. El vídeo va por un WebSocket aparte del principal, en el mismo puerto, para no retrasar los mensajes de estado:
+
+```
+ws://192.168.1.20:8765/video/pip
+```
+
+- Cada mensaje binario que envía el PC es un fotograma completo en JPEG. Si el teléfono va lento, el PC descarta los fotogramas intermedios y envía el más reciente.
+- El teléfono no envía nada por este WebSocket, solo lo cierra al dejar de ver el vídeo.
+- Cuando la fuente termina (por ejemplo, se cierra la ventana), el PC cierra el WebSocket con un cierre normal (`1000`). Si no hay nada que emitir, lo cierra enseguida.
+- Un `id` desconocido responde `404`.
+
+| `id` | Fuente |
+|---|---|
+| `pip` | La ventana flotante de imagen en imagen del navegador (topic `pip.window`). Mientras algún teléfono la ve, sale de la pantalla del PC; vuelve a su sitio cuando el último cierra el vídeo |
+
+El contenido protegido (Netflix, Disney+...) sale en negro: Windows no permite capturarlo.
+
 ### `result`
 
 ```json
@@ -186,6 +205,7 @@ Comportamiento de `source` en las acciones `media.*`:
 | `media.nowPlaying` | `hasSession`, `title`, `artist`, `albumTitle`, `isPlaying`, `sourceApp` |
 | `media.sessions` | `sessions`: lista con `sourceApp`, `title`, `artist`, `albumTitle`, `isPlaying`, `isCurrent` y, si hay carátula, `artworkId` |
 | `audio.sessions` | `sessions`: lista con `app`, `level`, `isMuted` |
+| `pip.window` | `isOpen`, `sourceApp`, `title`, `width`, `height` |
 
 Comportamiento de `source` en las acciones `audio.*`:
 
@@ -216,6 +236,23 @@ Comportamiento de `source` en las acciones `audio.*`:
 
 Los sonidos del sistema no se incluyen.
 
+`pip.window` indica si hay una ventana flotante de imagen en imagen abierta en un navegador (Chrome, Edge, Brave, Opera, Vivaldi o Firefox). Su vídeo está en `/video/pip`. No tiene acciones propias: para pausar o cambiar de vídeo se usan las acciones `media.*` con `source` igual a `sourceApp`.
+
+```json
+{
+  "type": "state",
+  "topic": "pip.window",
+  "data": { "isOpen": true, "sourceApp": "brave", "title": "Imagen en imagen", "width": 480, "height": 270 }
+}
+```
+
+| Campo | Descripción |
+|---|---|
+| `isOpen` | `true` si hay una ventana flotante abierta. Si es `false`, el resto de campos viene vacío o a 0 |
+| `sourceApp` | Proceso del navegador en minúsculas (`brave`, `chrome`, `msedge`...) |
+| `title` | Título de la ventana |
+| `width`, `height` | Tamaño de la ventana en píxeles |
+
 ## Versionado
 
 - **Cambios compatibles** (añadir acciones, topics, tipos de mensaje o campos opcionales): no cambian la versión.
@@ -232,3 +269,4 @@ La app debe ignorar los mensajes de un `type` que no conoce y los campos que no 
 | 1 (compatible) | Volumen por app: topic `audio.sessions`, argumento `source` en las acciones `audio.*`, acción `audio.setVolume` y widget `volume`. |
 | 1 | Se elimina el mensaje `layout` y sus widgets. La app compone su interfaz a partir de los topics de estado. Las apps anteriores a este cambio ya no reciben su cuadrícula. |
 | 1 (compatible) | Carátulas: campo `artworkId` en `media.sessions` y ruta HTTP `GET /assets/{id}`. |
+| 1 (compatible) | Imagen en imagen: topic `pip.window` y vídeo en directo por `/video/{id}`. |

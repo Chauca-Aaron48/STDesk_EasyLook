@@ -10,3 +10,8 @@
 - 2026-12-02 `disenioApp`: carátulas e iconos de apps de Windows servidos por `GET /assets/{id}` (`artworkId`, `appIconId`).
 - 2026-12-02 `disenioApp`: README, PROTOCOL.md y ARQUITECTURA.md actualizados. Falta `appIconId` en la tabla de topics y el historial.
 - 2026-12-09 `disenioApp`: iconos en círculo (`AppLogo`): sin margen transparente; los que traen fondo propio (Store) lo llenan, el resto al 65 % sobre gris.
+- 2026-12-09 `NavPicInPic`: plugin `pip` (detecta la ventana flotante del navegador y la emite como JPEG por `/video/pip`) y reproductor en Android desde un botón en la tarjeta del navegador.
+- 2026-12-09 `NavPicInPic`: mientras el móvil ve el vídeo, el recuadro flotante sale de la pantalla del PC (-32000) y vuelve al cerrarlo.
+- 2026-12-09 `NavPicInPic`: captura de 18 a 30 fps (3 fotogramas comprimiéndose a la vez y ritmo con `FramePacer`).
+- 2026-12-09 `NavPicInPic`: botón de cerrar en el detalle de la tarjeta (junto al de imagen en imagen) y cerrar siempre visible en el reproductor.
+- 2026-12-09 `NavPicInPic`: reproductor sin barra de título; botones de esquina iguales en todo (48 dp, arriba a la derecha) y cerrar en rojo al presionarlo.

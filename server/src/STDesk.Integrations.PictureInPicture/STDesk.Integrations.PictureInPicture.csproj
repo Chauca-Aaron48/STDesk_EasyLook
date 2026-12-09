@@ -1,0 +1,32 @@
+<!--
+  Integración "pip": detecta la ventana flotante (imagen en imagen) de un navegador,
+  publica si está abierta y la retransmite al teléfono como vídeo.
+
+  Estructura hexagonal interna:
+    PictureInPictureIntegration.cs → publica el topic pip.window
+    PipVideoSource.cs              → emite los fotogramas de la ventana
+    Ports/                         → qué se necesita (buscar la ventana, capturarla)
+    Adapters/                      → cómo se hace en Windows (Win32 y Windows.Graphics.Capture)
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+    <!-- [LibraryImport] y las llamadas a la vtable de IGraphicsCaptureItemInterop. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\STDesk.Core\STDesk.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="STDesk.Integrations.PictureInPicture.Tests" />
+  </ItemGroup>
+
+</Project>

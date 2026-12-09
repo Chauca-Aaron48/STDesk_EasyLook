@@ -4,6 +4,7 @@ import io.github.chaucaaaron48.stdesk.data.DeckRepository
 import io.github.chaucaaaron48.stdesk.data.FakeDeckConnection
 import io.github.chaucaaaron48.stdesk.data.protocol.InvokeMessage
 import io.github.chaucaaaron48.stdesk.data.artwork.ArtworkLoader
+import io.github.chaucaaaron48.stdesk.data.video.VideoStreamClient
 import io.github.chaucaaaron48.stdesk.data.settings.AddressStore
 import io.github.chaucaaaron48.stdesk.data.settings.AppOrderStore
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +57,13 @@ class DeckViewModelTest {
     private fun TestScope.createViewModel(
         store: AddressStore,
         orderStore: AppOrderStore = InMemoryAppOrderStore(),
-    ) = DeckViewModel(DeckRepository(connection, backgroundScope), store, orderStore, ArtworkLoader(OkHttpClient()))
+    ) = DeckViewModel(
+        DeckRepository(connection, backgroundScope),
+        store,
+        orderStore,
+        ArtworkLoader(OkHttpClient()),
+        VideoStreamClient(OkHttpClient()),
+    )
 
     @Test
     fun `al abrir la app reconecta con la ultima direccion`() = runViewModelTest {
