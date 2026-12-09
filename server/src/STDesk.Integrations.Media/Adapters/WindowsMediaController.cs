@@ -2,6 +2,7 @@ using STDesk.Integrations.Media.Ports;
 using STDesk.Platform.Windows.Input;
 using Windows.Foundation;
 using Windows.Media.Control;
+using Windows.Storage.Streams;
 
 // Alias para acortar los nombres larguísimos de la API de Windows.
 using MediaSession = Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
@@ -27,12 +28,15 @@ namespace STDesk.Integrations.Media.Adapters;
 /// </remarks>
 internal sealed class WindowsMediaController : IMediaController
 {
+    /// <summary>Tamaño máximo de una carátula; una mayor se ignora (ninguna app real llega a esto).</summary>
+    private const ulong MaxArtworkBytes = 4 * 1024 * 1024;
+
     private readonly IKeyboardSimulator _keyboard;
 
     // El "manager" se pide a Windows una sola vez y se reutiliza. Lazy<T> garantiza que se
     // cree una única vez aunque varios hilos lo pidan a la vez (como std::call_once en C++).
     private readonly Lazy<Task<MediaSessionManager>> _sessionManager =
-        new(() => MediaSessionManager.RequestAsync().AsTask());
+        new(() => Task.Run(() => MediaSessionManager.RequestAsync().AsTask()));
 
     public WindowsMediaController(IKeyboardSimulator keyboard)
     {
@@ -60,6 +64,83 @@ internal sealed class WindowsMediaController : IMediaController
 
         return sessions;
     }
+
+    public async Task WaitForChangeAsync(TimeSpan maxWait, CancellationToken cancellationToken)
+    {
+        MediaSessionManager manager = await GetManagerAsync(cancellationToken);
+        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var subscribed = new List<MediaSession>();
+
+        void OnSessionsChanged(MediaSessionManager sender, SessionsChangedEventArgs args) => changed.TrySetResult();
+        void OnPlaybackChanged(MediaSession sender, PlaybackInfoChangedEventArgs args) => changed.TrySetResult();
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        manager.SessionsChanged += OnSessionsChanged;
+        try
+        {
+            foreach (MediaSession session in manager.GetSessions())
+            {
+                session.PlaybackInfoChanged += OnPlaybackChanged;
+                subscribed.Add(session);
+            }
+
+            Task delay = Task.Delay(maxWait, timeout.Token);
+            await await Task.WhenAny(changed.Task, delay);
+        }
+        finally
+        {
+            manager.SessionsChanged -= OnSessionsChanged;
+            foreach (MediaSession session in subscribed)
+            {
+                session.PlaybackInfoChanged -= OnPlaybackChanged;
+            }
+
+            await timeout.CancelAsync();
+        }
+    }
+
+    public async Task<MediaArtwork?> GetArtworkAsync(string sourceApp, CancellationToken cancellationToken)
+    {
+        MediaSessionManager manager = await GetManagerAsync(cancellationToken);
+        MediaSession? session = FindSession(manager, sourceApp);
+        if (session is null)
+        {
+            return null;
+        }
+
+        // Igual que con los metadatos: si una app falla al dar su carátula, se sigue sin ella.
+        try
+        {
+            GlobalSystemMediaTransportControlsSessionMediaProperties properties =
+                await ReadMediaPropertiesAsync(session, cancellationToken);
+            IRandomAccessStreamReference? thumbnail = properties?.Thumbnail;
+            if (thumbnail is null)
+            {
+                return null;
+            }
+
+            using IRandomAccessStreamWithContentType stream = await thumbnail.OpenReadAsync().AsTask(cancellationToken);
+            if (stream.Size is 0 or > MaxArtworkBytes)
+            {
+                return null;
+            }
+
+            // AsStreamForRead convierte el stream de Windows en un Stream normal de .NET.
+            using Stream input = stream.AsStreamForRead();
+            using var buffer = new MemoryStream((int)stream.Size);
+            await input.CopyToAsync(buffer, cancellationToken);
+
+            string contentType = string.IsNullOrEmpty(stream.ContentType) ? "image/png" : stream.ContentType;
+            return new MediaArtwork(buffer.ToArray(), contentType);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    public Task<MediaArtwork?> GetAppIconAsync(string sourceApp, CancellationToken cancellationToken) =>
+        Task.Run(() => WindowsAppIcon.ReadAsync(sourceApp, cancellationToken), cancellationToken);
 
     public async Task<bool> SendAsync(MediaCommand command, string? sourceApp, CancellationToken cancellationToken)
     {
@@ -111,7 +192,7 @@ internal sealed class WindowsMediaController : IMediaController
         GlobalSystemMediaTransportControlsSessionMediaProperties? properties;
         try
         {
-            properties = await session.TryGetMediaPropertiesAsync().AsTask(cancellationToken);
+            properties = await ReadMediaPropertiesAsync(session, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -151,6 +232,12 @@ internal sealed class WindowsMediaController : IMediaController
         MediaCommand.PreviousTrack => VirtualKey.MediaPreviousTrack,
         _ => throw new ArgumentOutOfRangeException(nameof(command), command, null),
     };
+
+    // Inicia la llamada en el grupo de hilos para evitar RPC_E_WRONG_THREAD al
+    // consultar sucesivamente sesiones de distintas aplicaciones.
+    private static Task<GlobalSystemMediaTransportControlsSessionMediaProperties> ReadMediaPropertiesAsync(
+        MediaSession session, CancellationToken cancellationToken) =>
+        Task.Run(() => session.TryGetMediaPropertiesAsync().AsTask(cancellationToken), cancellationToken);
 
     private Task<MediaSessionManager> GetManagerAsync(CancellationToken cancellationToken) =>
         _sessionManager.Value.WaitAsync(cancellationToken);

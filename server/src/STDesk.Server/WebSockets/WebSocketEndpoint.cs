@@ -5,7 +5,6 @@ using STDesk.Core.Integrations;
 using STDesk.Server.Actions;
 using STDesk.Server.Configuration;
 using STDesk.Server.Connections;
-using STDesk.Server.Layout;
 using STDesk.Server.Logging;
 using STDesk.Server.Protocol;
 using STDesk.Server.State;
@@ -18,7 +17,7 @@ namespace STDesk.Server.WebSockets;
 /// <remarks>
 /// Ciclo de vida de una conexión:
 ///   1. Aceptar el WebSocket.
-///   2. Enviar "hello" (catálogo de integraciones), "layout" y la foto de estados actuales.
+///   2. Enviar "hello" (catálogo de integraciones) y la foto de estados actuales.
 ///   3. Bucle: leer mensajes del teléfono y ejecutarlos.
 ///   4. Al salir (por la razón que sea): desregistrar y cerrar ordenadamente.
 /// </remarks>
@@ -26,7 +25,6 @@ internal sealed class WebSocketEndpoint
 {
     private readonly StateHub _stateHub;
     private readonly ActionDispatcher _actionDispatcher;
-    private readonly LayoutProvider _layoutProvider;
     private readonly ServerOptions _options;
     private readonly ILogger<WebSocketEndpoint> _logger;
     private readonly HelloMessage _helloMessage;
@@ -34,14 +32,12 @@ internal sealed class WebSocketEndpoint
     public WebSocketEndpoint(
         StateHub stateHub,
         ActionDispatcher actionDispatcher,
-        LayoutProvider layoutProvider,
         ServerOptions options,
         IEnumerable<IIntegration> integrations,
         ILogger<WebSocketEndpoint> logger)
     {
         _stateHub = stateHub;
         _actionDispatcher = actionDispatcher;
-        _layoutProvider = layoutProvider;
         _options = options;
         _logger = logger;
 
@@ -68,7 +64,6 @@ internal sealed class WebSocketEndpoint
         connection.StartSending(cancellationToken);
 
         connection.Send(_helloMessage);
-        connection.Send(new LayoutMessage(_layoutProvider.Layout));
         _stateHub.AttachClient(connection);
 
         _logger.ClientConnected(connection.RemoteAddress);

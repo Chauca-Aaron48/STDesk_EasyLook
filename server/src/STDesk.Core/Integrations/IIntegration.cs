@@ -21,7 +21,7 @@ public interface IIntegration
     /// <summary>
     /// Identificador único y estable, en camelCase (p. ej. "media").
     /// Sirve de prefijo para acciones y estados: "media.next", "media.nowPlaying".
-    /// No debe cambiar nunca: la app móvil y los layouts guardados dependen de él.
+    /// No debe cambiar nunca: la app móvil depende de él.
     /// </summary>
     string Id { get; }
 

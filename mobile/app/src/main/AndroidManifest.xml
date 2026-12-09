@@ -28,9 +28,16 @@
     android:roundIcon="@mipmap/ic_launcher_round"
     android:supportsRtl="true"
     android:theme="@style/Theme.STDesk">
+    <!--
+      sensorLandscape: el deck solo se usa en horizontal (en cualquiera de los dos sentidos).
+      Desde Android 16 se ignora en tablets y pantallas grandes, pero se respeta en móviles
+      como el POCO F5 Pro, que es donde se usa la app.
+    -->
     <activity
       android:name=".MainActivity"
       android:exported="true"
+      android:screenOrientation="sensorLandscape"
+      tools:ignore="DiscouragedApi"
       android:theme="@style/Theme.STDesk"
       android:windowSoftInputMode="adjustResize">
       <intent-filter>

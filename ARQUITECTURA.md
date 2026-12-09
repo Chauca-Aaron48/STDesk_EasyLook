@@ -1,0 +1,70 @@
+# Arquitectura de STDesk
+
+STDesk convierte un teléfono Android en un panel de control para un PC con Windows, al estilo Stream Deck. Hoy se centra en controlar la reproducción y el audio desde el teléfono. El servidor detecta las sesiones disponibles en Windows y la app muestra controles para cada aplicación.
+
+## Vista general
+
+```mermaid
+flowchart LR
+    Android["Android · Compose, ViewModel y repositorio"]
+    Server["Windows · STDesk.Server"]
+    Media["Plugin Media"]
+    Audio["Plugin Audio"]
+    Windows["APIs y entrada de Windows"]
+
+    Android <-->|WebSocket · JSON v1| Server
+    Server <--> Media
+    Server <--> Audio
+    Media <--> Windows
+    Audio <--> Windows
+```
+
+El repositorio contiene [el servidor .NET](server/STDesk.slnx), [la app Android](mobile/app) y [la especificación del protocolo](protocol/PROTOCOL.md). El PC ejecuta las acciones y publica el estado. El teléfono presenta ese estado y envía las órdenes del usuario.
+
+## Servidor Windows
+
+El servidor usa **C#, ASP.NET Core y .NET 10**, con una arquitectura de **microkernel con plugins**. Las integraciones se registran mediante inyección de dependencias al arrancar y se ejecutan dentro del proceso del servidor.
+
+| Proyecto | Responsabilidad |
+|---|---|
+| [STDesk.Core](server/src/STDesk.Core) | Define los contratos `IIntegration`, `IntegrationAction` e `IStatePublisher`. |
+| [STDesk.Server](server/src/STDesk.Server) | Abre el WebSocket, dirige cada acción al plugin correspondiente y distribuye el estado a los clientes. |
+| [STDesk.Integrations.Media](server/src/STDesk.Integrations.Media) | Lee las sesiones multimedia de Windows, publica los datos de reproducción y controla la pista anterior, la siguiente y la reproducción o pausa. |
+| [STDesk.Integrations.Audio](server/src/STDesk.Integrations.Audio) | Usa Core Audio para leer y controlar el volumen y el silencio por aplicación. Para el volumen general simula las teclas de Windows. |
+| [STDesk.Platform.Windows](server/src/STDesk.Platform.Windows) | Proporciona el adaptador Win32 compartido que simula pulsaciones mediante `SendInput`. |
+
+Los plugins usan **puertos y adaptadores**. La lógica de Media depende de `IMediaController` y la de Audio depende de `IVolumeController` e `IAudioSessionController`. Esto permite probar las integraciones con implementaciones simuladas y cambiar el acceso a Windows sin modificar su lógica. [Puertos de Media](server/src/STDesk.Integrations.Media/Ports) · [Puertos de Audio](server/src/STDesk.Integrations.Audio/Ports)
+
+El servidor conserva el último estado por tema y lo envía al conectar un cliente. Durante la sesión difunde los cambios y usa una cola acotada por cliente para serializar los envíos. El trabajo en segundo plano de cada integración se supervisa por separado y se reintenta si falla. [StateHub](server/src/STDesk.Server/State/StateHub.cs) · [ClientConnection](server/src/STDesk.Server/Connections/ClientConnection.cs) · [IntegrationHost](server/src/STDesk.Server/Integrations/IntegrationHost.cs)
+
+## App Android
+
+La app usa **Kotlin, Jetpack Compose y MVVM con repositorio**. Hilt configura la inyección de dependencias.
+
+- [`OkHttpDeckConnection`](mobile/app/src/main/java/io/github/chaucaaaron48/stdesk/data/connection/OkHttpDeckConnection.kt) mantiene el WebSocket y gestiona los reintentos.
+- [`DeckRepository`](mobile/app/src/main/java/io/github/chaucaaaron48/stdesk/data/DeckRepository.kt) acumula los mensajes del PC, expone el estado con `StateFlow` y envía las acciones.
+- [`DeckViewModel`](mobile/app/src/main/java/io/github/chaucaaaron48/stdesk/ui/DeckViewModel.kt) prepara el estado para Compose y recibe los eventos de la interfaz.
+- [`StDeskApp`](mobile/app/src/main/java/io/github/chaucaaaron48/stdesk/ui/StDeskApp.kt) muestra la pantalla de permisos, la de conexión o el panel según el estado de la app.
+
+## Flujo de comunicación
+
+1. Android se conecta al WebSocket del PC. El puerto predeterminado es `8765` y la ruta es `/ws`. El protocolo documenta la conexión por red local y por USB mediante `adb reverse`.
+2. El PC envía `hello` con la versión y el catálogo de acciones, y mensajes `state` con el estado disponible.
+3. Al pulsar «Siguiente» en una tarjeta, Android envía `invoke` con la acción `media.next` y la aplicación de destino en `source`. El servidor dirige la orden al plugin Media.
+4. El PC devuelve un mensaje `result` con el resultado de la orden. Los cambios de reproducción o volumen se publican mediante `state`.
+
+Los temas actuales incluyen `media.nowPlaying` para la sesión activa, `media.sessions` para las sesiones multimedia y `audio.sessions` para el nivel y el silencio por aplicación. [Protocolo v1](protocol/PROTOCOL.md)
+
+## Estado de la rama `disenioApp`
+
+La pantalla principal se está rediseñando como un panel multimedia por aplicación. El carrusel y el dock se generan a partir de las sesiones que detecta Windows. Cada tarjeta abre un detalle con controles de reproducción y, si hay una sesión de audio asociada, controles de volumen. La pantalla incluye un modo reloj que se activa tras 45 segundos de inactividad. [HomeScreen](mobile/app/src/main/java/io/github/chaucaaaron48/stdesk/ui/home/HomeScreen.kt)
+
+La pantalla principal se compone directamente en Android a partir de `media.sessions` y `audio.sessions`. Los datos del PC determinan las tarjetas disponibles y Compose determina su presentación y sus controles. Cada integración nueva tendrá su propio diseño en Compose. El protocolo ya no incluye el mensaje `layout`.
+
+## Extensión del proyecto
+
+Para añadir una integración se crea un proyecto que referencia `STDesk.Core`, se implementa `IIntegration` y se registran sus dependencias en [`Program.cs`](server/src/STDesk.Server/Program.cs). La integración puede publicar sus propios temas de estado y exponer acciones a través del protocolo existente. Para mostrar sus controles en el teléfono se añade su pantalla en Compose.
+
+La [hoja de ruta](README.md#hoja-de-ruta) contempla integraciones como Todoist, Discord y monitores, además de un editor de layout, descubrimiento en red y una app de bandeja para Windows.
+
+El repositorio incluye [pruebas del servidor y los plugins](server/tests) y [pruebas unitarias de Android](mobile/app/src/test) para el protocolo, el repositorio, la reconexión y el ViewModel.

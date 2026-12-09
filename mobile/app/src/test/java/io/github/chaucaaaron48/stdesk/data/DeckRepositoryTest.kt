@@ -1,10 +1,8 @@
 package io.github.chaucaaaron48.stdesk.data
 
-import io.github.chaucaaaron48.stdesk.data.protocol.DeckLayout
 import io.github.chaucaaaron48.stdesk.data.protocol.ErrorMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.HelloMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.InvokeMessage
-import io.github.chaucaaaron48.stdesk.data.protocol.LayoutMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.ResultMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.StateMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.Topics
@@ -39,17 +37,14 @@ class DeckRepositoryTest {
         }
 
     @Test
-    fun `acumula hello, layout y estado`() = runRepositoryTest { repository ->
-        val layout = DeckLayout(columns = 4, rows = 3)
+    fun `acumula hello y estado`() = runRepositoryTest { repository ->
         val nowPlaying = JsonPrimitive("datos")
 
         connection.messages.emit(HelloMessage(protocolVersion = 1, serverName = "Mi PC"))
-        connection.messages.emit(LayoutMessage(layout))
         connection.messages.emit(StateMessage(Topics.MEDIA_NOW_PLAYING, nowPlaying))
 
         val deck = repository.deck.value
         assertEquals("Mi PC", deck.serverName)
-        assertEquals(layout, deck.layout)
         assertEquals(nowPlaying, deck.topics[Topics.MEDIA_NOW_PLAYING])
     }
 
@@ -106,5 +101,19 @@ class DeckRepositoryTest {
     fun `buildUrl respeta un puerto o una URL completa`() {
         assertEquals("ws://10.0.2.2:9000/ws", DeckRepository.buildUrl("10.0.2.2:9000"))
         assertEquals("ws://pc.local:8765/ws", DeckRepository.buildUrl("ws://pc.local:8765/ws"))
+    }
+
+    @Test
+    fun `httpBaseUrlOf apunta al mismo servidor sin la ruta del WebSocket`() {
+        assertEquals("http://192.168.1.20:8765", DeckRepository.httpBaseUrlOf("ws://192.168.1.20:8765/ws"))
+        assertEquals("https://pc.local:9000", DeckRepository.httpBaseUrlOf("wss://pc.local:9000/ws"))
+        assertEquals("http://pc.local:8765", DeckRepository.httpBaseUrlOf("ws://pc.local:8765"))
+    }
+
+    @Test
+    fun `connect guarda la direccion HTTP para descargar las caratulas`() = runRepositoryTest { repository ->
+        repository.connect("10.0.2.2")
+
+        assertEquals("http://10.0.2.2:8765", repository.deck.value.httpBaseUrl)
     }
 }

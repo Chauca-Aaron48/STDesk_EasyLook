@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using STDesk.Core.Assets;
 using STDesk.Core.Integrations;
 using STDesk.Core.State;
 using STDesk.Integrations.Media.Ports;
@@ -28,21 +29,23 @@ public sealed class MediaIntegration : IIntegration
     /// <summary>Argumento opcional de las acciones: filtro de app ("spotify", "brave"...).</summary>
     public const string SourceArgument = "source";
 
-    // Cada cuánto se consultan las sesiones. Se usa sondeo (polling) en lugar de los eventos
-    // de Windows porque esos eventos son poco fiables con Spotify (a veces no se disparan).
+    // Algunas apps no siempre envían eventos. El sondeo recupera esos cambios.
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
 
     private readonly IMediaController _mediaController;
     private readonly IStatePublisher _statePublisher;
+    private readonly ArtworkTracker _artworkTracker;
     private readonly ILogger<MediaIntegration> _logger;
 
     public MediaIntegration(
         IMediaController mediaController,
         IStatePublisher statePublisher,
+        IAssetStore assetStore,
         ILogger<MediaIntegration> logger)
     {
         _mediaController = mediaController;
         _statePublisher = statePublisher;
+        _artworkTracker = new ArtworkTracker(mediaController, assetStore);
         _logger = logger;
 
         // Las tres acciones comparten la misma lógica; solo cambia el comando. La lambda recibe
@@ -69,19 +72,19 @@ public sealed class MediaIntegration : IIntegration
     /// </summary>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        // PeriodicTimer: temporizador asíncrono que no bloquea ningún hilo mientras espera
-        // (a diferencia de un sleep dentro de un std::thread).
-        using var timer = new PeriodicTimer(PollInterval);
-
         NowPlaying? lastNowPlaying = null;
         IReadOnlyList<MediaSessionInfo>? lastSessions = null;
         bool lastReadFailed = false;
 
-        do
+        while (true)
         {
+            // Escuchar también durante la lectura para recoger cambios que lleguen en ese momento.
+            Task nextRefresh = _mediaController.WaitForChangeAsync(PollInterval, cancellationToken);
             try
             {
-                IReadOnlyList<MediaSessionInfo> sessions = await _mediaController.GetSessionsAsync(cancellationToken);
+                IReadOnlyList<MediaSessionInfo> sessions = await _artworkTracker.AttachAsync(
+                    await _mediaController.GetSessionsAsync(cancellationToken),
+                    cancellationToken);
                 lastReadFailed = false;
 
                 // La sesión actual se deduce de la lista: así hay una sola consulta a Windows.
@@ -114,8 +117,9 @@ public sealed class MediaIntegration : IIntegration
                     lastReadFailed = true;
                 }
             }
+
+            await nextRefresh;
         }
-        while (await timer.WaitForNextTickAsync(cancellationToken));
     }
 
     /// <summary>

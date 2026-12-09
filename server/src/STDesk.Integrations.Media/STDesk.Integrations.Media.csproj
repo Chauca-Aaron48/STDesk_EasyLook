@@ -14,6 +14,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <ProjectReference Include="..\STDesk.Core\STDesk.Core.csproj" />
     <ProjectReference Include="..\STDesk.Platform.Windows\STDesk.Platform.Windows.csproj" />
   </ItemGroup>
@@ -21,6 +22,11 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Los tests comprueban constantes internas (p. ej. ArtworkTracker.ReadsPerTrack). -->
+    <InternalsVisibleTo Include="STDesk.Integrations.Media.Tests" />
   </ItemGroup>
 
 </Project>

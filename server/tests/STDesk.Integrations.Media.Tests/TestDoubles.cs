@@ -1,3 +1,4 @@
+using STDesk.Core.Assets;
 using STDesk.Core.State;
 using STDesk.Integrations.Media.Ports;
 
@@ -18,6 +19,11 @@ internal sealed class FakeMediaController : IMediaController
 
     /// <summary>Lo que devuelve <see cref="SendAsync"/> cuando se indica una app concreta.</summary>
     public bool AcceptsCommands { get; set; } = true;
+
+    public Task? ChangeSignal { get; set; }
+
+    public Task WaitForChangeAsync(TimeSpan maxWait, CancellationToken cancellationToken) =>
+        ChangeSignal?.WaitAsync(cancellationToken) ?? Task.Delay(maxWait, cancellationToken);
 
     /// <summary>Prepara la siguiente respuesta de <see cref="GetSessionsAsync"/>.</summary>
     public void EnqueueSessions(params MediaSessionInfo[] sessions) => _responses.Enqueue(sessions);
@@ -40,6 +46,24 @@ internal sealed class FakeMediaController : IMediaController
         Commands.Add((command, sourceApp));
         return Task.FromResult(sourceApp is null || AcceptsCommands);
     }
+
+    /// <summary>Carátula que devuelve cada app (por SourceApp exacto); las que no estén, ninguna.</summary>
+    public Dictionary<string, MediaArtwork> Artwork { get; } = [];
+
+    /// <summary>Apps de las que se ha pedido la carátula, en orden.</summary>
+    public List<string> ArtworkRequests { get; } = [];
+
+    public Task<MediaArtwork?> GetArtworkAsync(string sourceApp, CancellationToken cancellationToken)
+    {
+        ArtworkRequests.Add(sourceApp);
+        return Task.FromResult(Artwork.GetValueOrDefault(sourceApp));
+    }
+}
+
+/// <summary>Almacén falso: el id es el texto de la imagen, para que los tests lo puedan predecir.</summary>
+internal sealed class FakeAssetStore : IAssetStore
+{
+    public string Add(byte[] content, string contentType) => System.Text.Encoding.UTF8.GetString(content);
 }
 
 /// <summary>Publicador falso que guarda todo lo publicado para poder comprobarlo.</summary>
@@ -54,9 +78,22 @@ internal sealed class RecordingStatePublisher : IStatePublisher
     public IEnumerable<object> PublishedTo(string topic) =>
         Published.Where(entry => entry.Topic == topic).Select(entry => entry.Data);
 
+    private readonly List<(string Topic, Action<object> Handler)> _topicHandlers = [];
+
+    /// <summary>Ejecuta <paramref name="handler"/> con cada valor que se publique en ese topic.</summary>
+    public void OnPublishedTo(string topic, Action<object> handler) => _topicHandlers.Add((topic, handler));
+
     public void Publish(string topic, object data)
     {
         Published.Add((topic, data));
+        foreach ((string handlerTopic, Action<object> handler) in _topicHandlers)
+        {
+            if (handlerTopic == topic)
+            {
+                handler(data);
+            }
+        }
+
         OnPublished?.Invoke(Published.Count);
     }
 }

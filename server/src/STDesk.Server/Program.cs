@@ -7,15 +7,16 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 using System.Text;
+using STDesk.Core.Assets;
 using STDesk.Core.State;
 using STDesk.Integrations.Audio;
 using STDesk.Integrations.Media;
 using STDesk.Server.Actions;
+using STDesk.Server.Assets;
 using STDesk.Server.Configuration;
 using STDesk.Server.Connections;
 using STDesk.Server.Hosting;
 using STDesk.Server.Integrations;
-using STDesk.Server.Layout;
 using STDesk.Server.State;
 using STDesk.Server.WebSockets;
 
@@ -51,7 +52,9 @@ builder.Services.AddSingleton<StateHub>();
 // Las integraciones piden un IStatePublisher; se les entrega el mismo StateHub.
 builder.Services.AddSingleton<IStatePublisher>(services => services.GetRequiredService<StateHub>());
 builder.Services.AddSingleton<ActionDispatcher>();
-builder.Services.AddSingleton<LayoutProvider>();
+// Imágenes (carátulas) que el teléfono descarga por HTTP. Las integraciones piden un IAssetStore.
+builder.Services.AddSingleton<MemoryAssetStore>();
+builder.Services.AddSingleton<IAssetStore>(services => services.GetRequiredService<MemoryAssetStore>());
 builder.Services.AddSingleton<WebSocketEndpoint>();
 builder.Services.AddHostedService<IntegrationHost>();
 
@@ -73,6 +76,19 @@ app.UseWebSockets(new WebSocketOptions
 
 // Ruta de diagnóstico: abrir http://localhost:8765/ en el navegador para saber si está vivo.
 app.MapGet("/", () => "STDesk server is running.");
+
+// Imágenes publicadas por las integraciones (p. ej. carátulas). El id depende del contenido,
+// así que una URL siempre devuelve la misma imagen: el teléfono puede guardarla en caché.
+app.MapGet("/assets/{id}", (string id, MemoryAssetStore store, HttpContext context) =>
+{
+    if (!store.TryGet(id, out Asset? asset) || asset is null)
+    {
+        return Results.NotFound();
+    }
+
+    context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+    return Results.Bytes(asset.Content, asset.ContentType);
+});
 
 // El endpoint WebSocket: la instancia de WebSocketEndpoint la entrega el contenedor.
 app.Map(serverOptions.WebSocketPath, (HttpContext context, WebSocketEndpoint endpoint) => endpoint.HandleAsync(context));

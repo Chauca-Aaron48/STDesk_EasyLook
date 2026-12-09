@@ -8,6 +8,9 @@ import kotlinx.serialization.json.JsonElement
  * Mensajes que envía el PC al teléfono. El campo "type" del JSON decide en qué
  * clase se convierte cada uno (ver protocol/PROTOCOL.md).
  *
+ * El PC también envía "layout", pero la app no lo usa: como no tiene clase aquí,
+ * [ProtocolCodec.decode] lo descarta igual que cualquier tipo desconocido.
+ *
  * `data class`: clase pensada para guardar datos. Kotlin genera equals, hashCode,
  * toString y copy(); es el equivalente a un `record` de C#.
  */
@@ -37,13 +40,6 @@ data class ActionInfo(
     val id: String,
     val description: String = "",
 )
-
-/** Qué widgets dibujar y dónde (server-driven UI). */
-@Serializable
-@SerialName("layout")
-data class LayoutMessage(
-    val layout: DeckLayout,
-) : ServerMessage
 
 /**
  * Valor más reciente de un topic.

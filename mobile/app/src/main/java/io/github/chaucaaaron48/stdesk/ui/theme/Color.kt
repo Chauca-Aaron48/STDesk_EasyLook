@@ -2,10 +2,50 @@ package io.github.chaucaaaron48.stdesk.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+/**
+ * Colores del diseño de Figma ("STDesk"), en un solo sitio.
+ *
+ * Color(0xAARRGGBB): los dos primeros dígitos hexadecimales son la opacidad
+ * (alfa). Por ejemplo, 0x9B = 155/255 ≈ 61 %.
+ */
+object StDeskColors {
+    /** Fondo base del tema. */
+    val Background = Color(0xFF132C5B)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+    val PanelBackground = Color(0xFF101827)
+    val DockSurface = Color(0xFF202C40)
+    val DockBorder = Color(0xFF34435C)
+    val DockIcon = Color(0xFFD6DFED)
+    val DisconnectIcon = Color(0xFFF2A7AD)
+    val CardBorder = Color(0x45FFFFFF)
+
+    /** Texto principal. */
+    val Text = Color.White
+
+    /** Texto secundario (artista): blanco al 61 %. */
+    val TextSecondary = Color(0x9BFFFFFF)
+
+    /** Hueco de la carátula mientras no hay imagen (blanco al 8 %). */
+    val ArtworkPlaceholder = Color(0x14FFFFFF)
+
+    /** Botones de reproducción y pista de las barras. */
+    val Control = Color(0xFFD9D9D9)
+
+    /** Parte rellena de la barra de volumen (negro al 69 %). */
+    val VolumeFill = Color(0xB0121212)
+
+    /** Superficie elevada del tema Material. */
+    val Dock = Color(0x701C30B2)
+
+    /** Pantalla del reloj: fondo casi negro y número muy tenue (12 %), para no quemar el OLED. */
+    val ClockBackground = Color(0xFF091120)
+    val ClockText = Color(0x1FEFF0F7)
+
+    /**
+     * Tintes de las tarjetas: verde, naranja y morado translúcidos, que se mezclan con
+     * el fondo. Más adelante se sacarán de los colores de la carátula.
+     */
+    val CardGreen = Color(0x476EFF5B)
+    val CardOrange = Color(0x78D27812)
+    val CardPurple = Color(0x38A32CDB)
+}

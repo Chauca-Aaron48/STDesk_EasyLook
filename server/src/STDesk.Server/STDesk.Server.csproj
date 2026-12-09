@@ -21,11 +21,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- El layout de la app móvil se copia junto al .exe para poder editarlo sin recompilar. -->
-    <Content Update="layout.json" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
-  <ItemGroup>
     <!-- Las clases del servidor son "internal", pero el proyecto de tests necesita verlas. -->
     <InternalsVisibleTo Include="STDesk.Server.Tests" />
   </ItemGroup>

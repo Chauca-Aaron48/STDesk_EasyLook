@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.STDesk" parent="android:Theme.Material.Light.NoActionBar" />
+  <!--
+    Tema de la ventana (antes de que Compose dibuje). Fondo azul marino del diseño:
+    así, al abrir la app, no aparece un destello blanco.
+  -->
+  <style name="Theme.STDesk" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowBackground">#FF132C5B</item>
+  </style>
 </resources>

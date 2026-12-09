@@ -6,7 +6,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.chaucaaaron48.stdesk.data.DeckRepository
 import io.github.chaucaaaron48.stdesk.data.DeckState
 import io.github.chaucaaaron48.stdesk.data.connection.ConnectionState
+import io.github.chaucaaaron48.stdesk.data.artwork.ArtworkLoader
 import io.github.chaucaaaron48.stdesk.data.settings.AddressStore
+import io.github.chaucaaaron48.stdesk.data.settings.AppOrderStore
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,6 +41,9 @@ data class DeckUiState(
 class DeckViewModel @Inject constructor(
     private val repository: DeckRepository,
     private val addressStore: AddressStore,
+    private val appOrderStore: AppOrderStore,
+    /** Descarga las carátulas; la UI lo usa directamente porque cada tarjeta pide la suya. */
+    val artworkLoader: ArtworkLoader,
 ) : ViewModel() {
 
     /**
@@ -92,4 +97,19 @@ class DeckViewModel @Inject constructor(
     }
 
     fun clearError() = repository.clearError()
+
+    private val _appOrder = MutableStateFlow(appOrderStore.load())
+
+    /** Orden de las apps en el dock y el carrusel (appKey), tal como lo dejó el usuario. */
+    val appOrder: StateFlow<List<String>> = _appOrder.asStateFlow()
+
+    /**
+     * Guarda el nuevo orden de las apps que se ven ahora en el dock. Las apps guardadas que
+     * no suenan en este momento se conservan al final, para cuando vuelvan a sonar.
+     */
+    fun reorderApps(visibleOrder: List<String>) {
+        val order = visibleOrder + _appOrder.value.filter { it !in visibleOrder }
+        appOrderStore.save(order)
+        _appOrder.value = order
+    }
 }
