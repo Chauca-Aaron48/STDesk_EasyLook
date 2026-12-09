@@ -1,0 +1,260 @@
+package io.github.chaucaaaron48.stdesk.ui.home
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import io.github.chaucaaaron48.stdesk.R
+import io.github.chaucaaaron48.stdesk.data.protocol.AudioSession
+import io.github.chaucaaaron48.stdesk.data.protocol.MediaSession
+import io.github.chaucaaaron48.stdesk.ui.common.MAX_LEVEL
+import io.github.chaucaaaron48.stdesk.ui.common.levelGestures
+import io.github.chaucaaaron48.stdesk.ui.common.rememberArtwork
+import io.github.chaucaaaron48.stdesk.ui.common.rememberLevelInput
+import io.github.chaucaaaron48.stdesk.ui.common.sharedCardModifiers
+import io.github.chaucaaaron48.stdesk.ui.theme.STDeskTheme
+import io.github.chaucaaaron48.stdesk.ui.theme.StDeskColors
+import io.github.chaucaaaron48.stdesk.ui.theme.StDeskMotion
+import io.github.chaucaaaron48.stdesk.ui.theme.StDeskType
+
+/**
+ * Tarjeta ampliada de una app: carátula grande, controles y volumen de la app.
+ *
+ * Ocupa toda la pantalla; tocar fuera de la tarjeta (o el gesto "atrás") la cierra.
+ *
+ * @param audio volumen de la app en el mezclador de Windows; null si no tiene sesión de audio.
+ */
+@Composable
+fun MediaDetail(
+    session: MediaSession,
+    audio: AudioSession?,
+    enabled: Boolean,
+    onClose: () -> Unit,
+    onPrevious: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onVolumeChange: (Int) -> Unit,
+    onToggleMute: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val artwork = rememberArtwork(session.artworkId)
+    val artworkColor = artwork?.color?.let { Color(it) }
+    val cardColor by artworkCardColor(session.appKey, artwork)
+    val scrimColor by animateColorAsState(
+        targetValue = artworkColor?.let { lerp(StDeskColors.PanelBackground, it, ARTWORK_TINT) }
+            ?: StDeskColors.PanelBackground,
+        animationSpec = StDeskMotion.slowEffects(),
+        label = "velo",
+    )
+
+    // Fondo que cierra al tocarlo. Sin indicación (ripple): es el fondo, no un botón.
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxSize()
+            .background(scrimColor.copy(alpha = SCRIM_ALPHA))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+    ) {
+        val shared = sharedCardModifiers(session.appKey, CardShape)
+        Box(
+            modifier = Modifier
+                .then(shared.card)
+                .size(DETAIL_WIDTH, DETAIL_HEIGHT)
+                .clip(CardShape)
+                .background(cardColor)
+                .border(1.dp, StDeskColors.CardBorder, CardShape)
+                // Absorbe los toques dentro de la tarjeta para que no la cierren.
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 20.dp, top = 83.dp),
+            ) {
+                Artwork(artwork = artwork, size = ARTWORK_SIZE, modifier = shared.artwork)
+                TrackInfo(
+                    session = session,
+                    titleStyle = StDeskType.DetailTitle,
+                    artistStyle = StDeskType.DetailArtist,
+                    modifier = Modifier
+                        .padding(start = 14.dp)
+                        .width(TEXT_WIDTH),
+                )
+            }
+
+            AppLogo(
+                appKey = session.appKey,
+                appIconId = session.appIconId,
+                modifier = Modifier.offset(x = 20.dp, y = 7.dp).then(shared.logo).size(LOGO_SIZE),
+            )
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 80.dp, end = 29.dp)
+                    .width(VOLUME_WIDTH),
+            ) {
+                MediaControls(
+                    isPlaying = session.isPlaying,
+                    enabled = enabled,
+                    onPrevious = onPrevious,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                )
+                Spacer(Modifier.height(97.dp))
+                VolumeBar(
+                    appName = displayName(session.appKey),
+                    audio = audio,
+                    enabled = enabled,
+                    onLevelChange = onVolumeChange,
+                    onToggleMute = onToggleMute,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Barra horizontal con el volumen de la app (su barra del mezclador de Windows).
+ * Se toca o arrastra para fijar el nivel; el altavoz silencia la app.
+ */
+@Composable
+private fun VolumeBar(
+    appName: String,
+    audio: AudioSession?,
+    enabled: Boolean,
+    onLevelChange: (Int) -> Unit,
+    onToggleMute: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val isActive = enabled && audio != null
+    val levelInput = rememberLevelInput(serverLevel = audio?.level, onLevelChange = onLevelChange)
+    val level = levelInput.displayedLevel(audio?.level)
+    // Al arrastrar, la barra sigue al dedo sin retraso (snap); un toque o un cambio desde
+    // el mezclador de Windows se desliza hasta el nuevo nivel.
+    val fillFraction by animateFloatAsState(
+        targetValue = level / MAX_LEVEL.toFloat(),
+        animationSpec = if (levelInput.isDragging) snap() else StDeskMotion.effects(),
+        label = "volumen",
+    )
+    val description = stringResource(R.string.volume_description, appName)
+
+    Box(
+        contentAlignment = Alignment.CenterStart,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(VOLUME_HEIGHT)
+            .alpha(if (isActive) 1f else DISABLED_ALPHA)
+            .clip(RoundedCornerShape(10.dp))
+            .background(StDeskColors.Control)
+            .semantics {
+                contentDescription = description
+                progressBarRangeInfo = ProgressBarRangeInfo(level / MAX_LEVEL.toFloat(), 0f..1f)
+            }
+            .levelGestures(levelInput, enabled = isActive, orientation = Orientation.Horizontal),
+    ) {
+        // Parte rellena: crece desde la izquierda según el nivel.
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(fillFraction)
+                .background(StDeskColors.VolumeFill),
+        )
+
+        val isMuted = audio?.isMuted == true
+        Icon(
+            imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+            contentDescription = stringResource(if (isMuted) R.string.volume_unmute else R.string.volume_mute),
+            tint = Color.Black,
+            modifier = Modifier
+                .padding(start = 4.dp)
+                .size(SPEAKER_SIZE)
+                .clip(CircleShape)
+                .clickable(enabled = isActive, role = Role.Button) {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onToggleMute()
+                }
+                .padding(2.dp),
+        )
+    }
+}
+
+// Medidas del diseño de Figma (pantalla "detalle").
+private val DETAIL_WIDTH = 858.dp
+private val DETAIL_HEIGHT = 350.dp
+private val ARTWORK_SIZE = 209.dp
+private val LOGO_SIZE = 56.dp
+private val TEXT_WIDTH = 220.dp
+private val VOLUME_WIDTH = 340.dp
+private val VOLUME_HEIGHT = 39.dp
+private val SPEAKER_SIZE = 36.dp
+private const val DISABLED_ALPHA = 0.4f
+
+/** Opacidad del velo sobre el carrusel. */
+private const val SCRIM_ALPHA = 0.72f
+
+/** Cuánto color de la carátula se mezcla con el azul de fondo (0 = nada, 1 = todo). */
+private const val ARTWORK_TINT = 0.35f
+
+@Preview(widthDp = 916, heightDp = 412)
+@Composable
+private fun MediaDetailPreview() {
+    STDeskTheme {
+        MediaDetail(
+            session = MediaSession(
+                sourceApp = "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
+                title = "Laying on my porch while",
+                artist = "Powfu, Slipfunc, Rxseboy",
+            ),
+            audio = AudioSession(app = "Spotify", level = 61),
+            enabled = true,
+            onClose = {},
+            onPrevious = {},
+            onPlayPause = {},
+            onNext = {},
+            onVolumeChange = {},
+            onToggleMute = {},
+        )
+    }
+}

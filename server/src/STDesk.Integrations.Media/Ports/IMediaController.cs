@@ -20,6 +20,20 @@ public interface IMediaController
     /// </summary>
     Task<IReadOnlyList<MediaSessionInfo>> GetSessionsAsync(CancellationToken cancellationToken);
 
+    /// <summary>Espera un cambio de sesión o reproducción, con sondeo como respaldo.</summary>
+    Task WaitForChangeAsync(TimeSpan maxWait, CancellationToken cancellationToken) =>
+        Task.Delay(maxWait, cancellationToken);
+
+    /// <summary>
+    /// Lee la carátula de la sesión con ese <see cref="MediaSessionInfo.SourceApp"/> EXACTO.
+    /// null si la sesión ya no existe, no tiene carátula o no se pudo leer.
+    /// </summary>
+    Task<MediaArtwork?> GetArtworkAsync(string sourceApp, CancellationToken cancellationToken);
+
+    /// <summary>Obtiene el icono instalado de la aplicación que publica la sesión.</summary>
+    Task<MediaArtwork?> GetAppIconAsync(string sourceApp, CancellationToken cancellationToken) =>
+        Task.FromResult<MediaArtwork?>(null);
+
     /// <summary>Envía un comando de reproducción.</summary>
     /// <param name="command">Qué hacer.</param>
     /// <param name="sourceApp">

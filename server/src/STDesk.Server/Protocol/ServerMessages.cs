@@ -6,7 +6,6 @@ namespace STDesk.Server.Protocol;
 /// <summary>Mensajes que envía el PC al teléfono. El campo "type" indica cuál es.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(HelloMessage), "hello")]
-[JsonDerivedType(typeof(LayoutMessage), "layout")]
 [JsonDerivedType(typeof(StateMessage), "state")]
 [JsonDerivedType(typeof(ResultMessage), "result")]
 [JsonDerivedType(typeof(ErrorMessage), "error")]
@@ -25,12 +24,6 @@ internal sealed record IntegrationInfo(string Id, string DisplayName, IReadOnlyL
 
 /// <summary>Descripción de una acción. <paramref name="Id"/> es el id completo ("media.next").</summary>
 internal sealed record ActionInfo(string Id, string Description);
-
-/// <summary>
-/// Qué widgets debe dibujar la app y dónde (server-driven UI). El servidor no interpreta su
-/// contenido: lo lee de layout.json y lo reenvía tal cual.
-/// </summary>
-internal sealed record LayoutMessage(JsonElement Layout) : ServerMessage;
 
 /// <summary>Valor más reciente de un topic (p. ej. "media.nowPlaying").</summary>
 internal sealed record StateMessage(string Topic, JsonElement Data) : ServerMessage;

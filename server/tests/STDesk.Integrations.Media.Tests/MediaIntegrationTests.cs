@@ -115,6 +115,31 @@ public sealed class MediaIntegrationTests
     }
 
     [Fact]
+    public async Task RunAsync_ObservesPlaybackSignalDuringPublish()
+    {
+        var change = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var noFurtherChanges = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        MediaSessionInfo paused = Spotify with { IsPlaying = false };
+        _mediaController.EnqueueSessions(Spotify);
+        _mediaController.EnqueueSessions(paused);
+        _mediaController.ChangeSignal = change.Task;
+        _statePublisher.OnPublishedTo(MediaIntegration.NowPlayingTopic, state =>
+        {
+            if (((NowPlaying)state).IsPlaying)
+            {
+                _mediaController.ChangeSignal = noFurtherChanges.Task;
+                change.SetResult();
+            }
+        });
+
+        await RunUntilPublishedAsync(CreateIntegration(), expectedCount: 4);
+
+        Assert.Equal(
+            [Spotify.ToNowPlaying(), paused.ToNowPlaying()],
+            _statePublisher.PublishedTo(MediaIntegration.NowPlayingTopic));
+    }
+
+    [Fact]
     public async Task RunAsync_PublishesAllSessionsAndTheCurrentOneAsNowPlaying()
     {
         // Arrange: Brave aparece primero en la lista, pero la actual es Spotify.
@@ -158,10 +183,65 @@ public sealed class MediaIntegrationTests
         Assert.Equal(Spotify.ToNowPlaying(), _statePublisher.PublishedTo(MediaIntegration.NowPlayingTopic).Single());
     }
 
+    // ── Carátulas ───────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task RunAsync_PublishesTheArtworkIdOfEachSession()
+    {
+        // Arrange: Spotify tiene carátula; Brave no.
+        _mediaController.EnqueueSessions(Spotify, Brave);
+        _mediaController.Artwork[SpotifyId] = Image("portada-a");
+        MediaIntegration integration = CreateIntegration();
+
+        // Act
+        await RunUntilPublishedAsync(integration, expectedCount: 2);
+
+        // Assert
+        var state = (MediaSessionsState)_statePublisher.PublishedTo(MediaIntegration.SessionsTopic).Single();
+        Assert.Equal("portada-a", state.Sessions[0].ArtworkId);
+        Assert.Null(state.Sessions[1].ArtworkId);
+    }
+
+    [Fact]
+    public async Task RunAsync_ReadsTheArtworkOnlyAFewTimesPerSong()
+    {
+        // Arrange: la misma canción durante más sondeos que ReadsPerTrack; luego cambia (y con
+        // ella la carátula). Cada sondeo tarda 1 s, así que este test dura unos 6 s.
+        for (int poll = 0; poll <= ArtworkTracker.ReadsPerTrack; poll++)
+        {
+            _mediaController.EnqueueSessions(Spotify);
+        }
+
+        _mediaController.EnqueueSessions(SpotifyOtherSong);
+        _mediaController.Artwork[SpotifyId] = Image("portada-a");
+        _statePublisher.OnPublishedTo(MediaIntegration.SessionsTopic, state =>
+        {
+            // En cuanto se publica la canción B, su carátula pasa a ser otra.
+            if (((MediaSessionsState)state).Sessions.Single().Title == SpotifyOtherSong.Title)
+            {
+                _mediaController.Artwork[SpotifyId] = Image("portada-b");
+            }
+        });
+        MediaIntegration integration = CreateIntegration();
+
+        // Act: canción A + canción B (sin carátula aún) + canción B con su carátula = 3 publicaciones.
+        await RunUntilPublishedAsync(integration, expectedCount: 3, topic: MediaIntegration.SessionsTopic);
+
+        // Assert: la canción A se leyó solo ReadsPerTrack veces, no en cada sondeo...
+        Assert.Equal(ArtworkTracker.ReadsPerTrack + 2, _mediaController.ArtworkRequests.Count);
+
+        // ...y la carátula nueva llegó aunque Windows la diera más tarde que el título.
+        string[] artworkIds = [.. _statePublisher.PublishedTo(MediaIntegration.SessionsTopic)
+            .Select(state => ((MediaSessionsState)state).Sessions.Single().ArtworkId ?? "(ninguna)")];
+        Assert.Equal(["portada-a", "portada-a", "portada-b"], artworkIds);
+    }
+
+    private static MediaArtwork Image(string text) => new(System.Text.Encoding.UTF8.GetBytes(text), "image/png");
+
     // ── Utilidades ──────────────────────────────────────────────────────────
 
     private MediaIntegration CreateIntegration() =>
-        new(_mediaController, _statePublisher, NullLogger<MediaIntegration>.Instance);
+        new(_mediaController, _statePublisher, new FakeAssetStore(), NullLogger<MediaIntegration>.Instance);
 
     /// <summary>Ejecuta una acción como lo haría el núcleo, con argumentos JSON opcionales.</summary>
     private Task InvokeAsync(string actionName, string? arguments)
@@ -171,14 +251,18 @@ public sealed class MediaIntegrationTests
         return action.Handler(parsedArguments, CancellationToken.None);
     }
 
-    /// <summary>Ejecuta el bucle de fondo y lo cancela al alcanzar N publicaciones.</summary>
-    private async Task RunUntilPublishedAsync(MediaIntegration integration, int expectedCount)
+    /// <summary>
+    /// Ejecuta el bucle de fondo y lo cancela al alcanzar N publicaciones. Si se indica
+    /// <paramref name="topic"/>, solo cuentan las publicaciones de ese topic.
+    /// </summary>
+    private async Task RunUntilPublishedAsync(MediaIntegration integration, int expectedCount, string? topic = null)
     {
-        // Límite de seguridad: si algo falla, el test termina en 10 s en vez de colgarse.
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        // Límite de seguridad: si algo falla, el test termina en 15 s en vez de colgarse.
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         _statePublisher.OnPublished = count =>
         {
-            if (count >= expectedCount)
+            int relevant = topic is null ? count : _statePublisher.PublishedTo(topic).Count();
+            if (relevant >= expectedCount)
             {
                 cancellation.Cancel();
             }

@@ -17,7 +17,7 @@ Convierte un teléfono Android en un panel de control tipo Stream Deck para el P
 
 **Ports & Adapters (hexagonal) dentro de cada plugin**: la lógica depende de interfaces (*puertos*); el código que habla con Windows o con APIs externas vive en *adaptadores* intercambiables. Así la lógica se prueba sin Spotify ni Windows, y un adaptador se puede reemplazar (p. ej. teclas de volumen → Core Audio) sin tocar nada más.
 
-**Server-driven UI**: el PC le envía a la app un *layout* en JSON (qué widgets dibujar y a qué acción o estado se conectan). Cambiar el diseño no requiere recompilar la app.
+**Interfaz en la app**: el PC publica el estado de cada integración y la app decide cómo mostrarlo. Cada integración tiene su propia pantalla en Jetpack Compose.
 
 ```
 server/
@@ -44,6 +44,8 @@ mobile/                               App Android (Kotlin, Jetpack Compose, MVVM
 
 - Windows 10 (2004) o superior
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
+
+Para ejecutar una compilación dependiente del framework sin el SDK, instala ASP.NET Core Runtime y .NET Desktop Runtime 10.
 
 ## Ejecutar
 

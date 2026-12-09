@@ -27,17 +27,19 @@
 
   <!-- Pantalla del deck -->
   <string name="deck_disconnect">Desconectar</string>
-  <string name="deck_waiting_layout">Esperando el diseño del PC…</string>
   <string name="deck_unsupported_protocol">Este PC usa una versión del protocolo que esta app no entiende. Actualiza la app o el servidor.</string>
 
-  <!-- Widget de la canción actual -->
-  <string name="now_playing_nothing">Nada sonando</string>
-  <!-- %1$s = nombre de la app, p. ej. "Spotify" -->
-  <string name="now_playing_app_closed">%1$s no está abierto</string>
-  <string name="now_playing_playing">Reproduciendo</string>
-  <string name="now_playing_paused">En pausa</string>
+  <!-- Pantalla de inicio -->
+  <string name="home_nothing_playing">No suena nada en el PC</string>
+  <string name="home_lock">Bloquear (mostrar el reloj)</string>
 
-  <!-- Widget de volumen de una app. %1$s = nombre de la app -->
+  <!-- Controles de reproducción (descripciones para accesibilidad) -->
+  <string name="media_previous">Anterior</string>
+  <string name="media_play">Reproducir</string>
+  <string name="media_pause">Pausar</string>
+  <string name="media_next">Siguiente</string>
+
+  <!-- Volumen de una app. %1$s = nombre de la app -->
   <string name="volume_description">Volumen de %1$s</string>
   <string name="volume_mute">Silenciar</string>
   <string name="volume_unmute">Activar sonido</string>

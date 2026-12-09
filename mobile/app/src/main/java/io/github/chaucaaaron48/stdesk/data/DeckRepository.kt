@@ -2,11 +2,9 @@ package io.github.chaucaaaron48.stdesk.data
 
 import io.github.chaucaaaron48.stdesk.data.connection.ConnectionState
 import io.github.chaucaaaron48.stdesk.data.connection.DeckConnection
-import io.github.chaucaaaron48.stdesk.data.protocol.DeckLayout
 import io.github.chaucaaaron48.stdesk.data.protocol.ErrorMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.HelloMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.InvokeMessage
-import io.github.chaucaaaron48.stdesk.data.protocol.LayoutMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.ProtocolCodec
 import io.github.chaucaaaron48.stdesk.data.protocol.ResultMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.ServerMessage
@@ -24,14 +22,15 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /**
- * Todo lo que la app sabe del PC en este momento: nombre, layout y último valor de
- * cada topic de estado.
+ * Todo lo que la app sabe del PC en este momento: nombre y último valor de cada
+ * topic de estado.
  */
 data class DeckState(
     val serverName: String? = null,
     /** false si el PC habla una versión del protocolo que esta app no entiende. */
     val isProtocolSupported: Boolean = true,
-    val layout: DeckLayout? = null,
+    /** Dirección HTTP del PC ("http://192.168.1.20:8765"), para descargar carátulas. */
+    val httpBaseUrl: String? = null,
     /** Último valor de cada topic, p. ej. "media.nowPlaying" → {...}. */
     val topics: Map<String, JsonElement> = emptyMap(),
     /** Último error que envió el PC (acción desconocida, mensaje inválido...). */
@@ -57,7 +56,7 @@ class DeckRepository @Inject constructor(
 
     init {
         // Empieza a escuchar en cuanto se crea, para no perder el hello ni el
-        // layout, que el PC envía nada más conectar.
+        // estado inicial, que el PC envía nada más conectar.
         scope.launch {
             connection.messages.collect { message -> handle(message) }
         }
@@ -68,7 +67,9 @@ class DeckRepository @Inject constructor(
      * puerto ("192.168.1.20:9000") o la URL completa ("ws://...").
      */
     fun connect(address: String) {
-        connection.connect(buildUrl(address))
+        val url = buildUrl(address)
+        _deck.update { it.copy(httpBaseUrl = httpBaseUrlOf(url)) }
+        connection.connect(url)
     }
 
     /** Desconecta y olvida el deck actual. */
@@ -97,7 +98,7 @@ class DeckRepository @Inject constructor(
      * nunca se modifica, se reemplaza, igual que con `with` en los records de C#).
      *
      * No se borra el deck al perder la conexión: al reconectar, el PC vuelve a
-     * enviar el layout y el estado, y mientras tanto la UI puede seguir mostrándolo.
+     * enviar el estado, y mientras tanto la UI puede seguir mostrándolo.
      */
     private fun handle(message: ServerMessage) {
         when (message) {
@@ -107,8 +108,6 @@ class DeckRepository @Inject constructor(
                     isProtocolSupported = message.protocolVersion == ProtocolCodec.PROTOCOL_VERSION,
                 )
             }
-
-            is LayoutMessage -> _deck.update { it.copy(layout = message.layout) }
 
             is StateMessage -> _deck.update { it.copy(topics = it.topics + (message.topic to message.data)) }
 
@@ -135,6 +134,20 @@ class DeckRepository @Inject constructor(
                 ':' in trimmed -> "ws://$trimmed$WEB_SOCKET_PATH"
                 else -> "ws://$trimmed:$DEFAULT_PORT$WEB_SOCKET_PATH"
             }
+        }
+
+        /**
+         * Dirección HTTP del mismo servidor que la URL del WebSocket:
+         * "ws://192.168.1.20:8765/ws" → "http://192.168.1.20:8765".
+         */
+        fun httpBaseUrlOf(webSocketUrl: String): String {
+            val http = when {
+                webSocketUrl.startsWith("wss://") -> "https://" + webSocketUrl.removePrefix("wss://")
+                else -> "http://" + webSocketUrl.removePrefix("ws://")
+            }
+            // Se quita la ruta (/ws): las imágenes están en /assets/{id}, en la raíz del servidor.
+            val hostEnd = http.indexOf('/', startIndex = http.indexOf("://") + 3)
+            return if (hostEnd == -1) http else http.substring(0, hostEnd)
         }
     }
 }

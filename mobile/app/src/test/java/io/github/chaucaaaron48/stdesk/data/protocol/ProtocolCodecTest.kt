@@ -1,11 +1,9 @@
 package io.github.chaucaaaron48.stdesk.data.protocol
 
-import java.io.File
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -60,44 +58,10 @@ class ProtocolCodecTest {
     }
 
     @Test
-    fun `lee el layout real del servidor`() {
-        // Los tests unitarios se ejecutan con mobile/app como carpeta de trabajo.
-        val layoutFile = File("../../server/src/STDesk.Server/layout.json")
-        val text = """{"type":"layout","layout":${layoutFile.readText()}}"""
+    fun `ignora el layout de un servidor antiguo`() {
+        val text = """{"type":"layout","layout":{"columns":4,"rows":3,"widgets":[]}}"""
 
-        val layout = (ProtocolCodec.decode(text) as LayoutMessage).layout
-
-        assertEquals(4, layout.columns)
-
-        // Cada tarjeta de canción apunta a su app...
-        val cards = layout.widgets.filterIsInstance<NowPlayingWidget>()
-        assertEquals(setOf("spotify", "brave"), cards.mapNotNull { it.source }.toSet())
-        assertTrue(cards.all { it.state == Topics.MEDIA_NOW_PLAYING }) // respaldo para apps antiguas
-
-        // ...y sus botones envían la app en los argumentos.
-        val playPause = layout.widgets.single { it.id == "spotifyPlayPause" } as ButtonWidget
-        assertEquals("media.playPause", playPause.action)
-        assertEquals("spotify", playPause.source)
-        assertEquals(1, playPause.columnSpan) // valor por defecto: no viene en el JSON
-
-        // Cada app tiene además su barra de volumen.
-        val volumes = layout.widgets.filterIsInstance<VolumeWidget>()
-        assertEquals(setOf("spotify", "brave"), volumes.map { it.source }.toSet())
-        assertTrue(volumes.all { it.rowSpan == 2 })
-    }
-
-    @Test
-    fun `un boton sin args no tiene source`() {
-        val text = """
-            {"type":"layout","layout":{"columns":1,"rows":1,"widgets":[
-              {"id":"mute","type":"button","label":"Mute","action":"audio.toggleMute","column":0,"row":0}
-            ]}}
-        """
-
-        val button = (ProtocolCodec.decode(text) as LayoutMessage).layout.widgets.single() as ButtonWidget
-
-        assertNull(button.args)
-        assertNull(button.source)
+        assertNull(ProtocolCodec.decode(text))
     }
 
     @Test
@@ -120,17 +84,6 @@ class ProtocolCodecTest {
     }
 
     @Test
-    fun `ignora un widget volume sin source`() {
-        val text = """
-            {"type":"layout","layout":{"columns":1,"rows":1,"widgets":[
-              {"id":"volume","type":"volume","column":0,"row":0}
-            ]}}
-        """
-
-        assertTrue((ProtocolCodec.decode(text) as LayoutMessage).layout.widgets.isEmpty())
-    }
-
-    @Test
     fun `lee audio sessions y busca la app como el servidor`() {
         val text = """
             {"type":"state","topic":"audio.sessions","data":{"sessions":[
@@ -147,20 +100,6 @@ class ProtocolCodecTest {
         assertEquals(AudioSession(app = "Spotify", level = 45, isMuted = false), sessions.find("spotify"))
         assertEquals("brave", sessions.find("BRAVE")?.app) // prefiere el nombre exacto
         assertNull(sessions.find("vlc"))
-    }
-
-    @Test
-    fun `ignora widgets de tipo desconocido sin perder el resto`() {
-        val text = """
-            {"type":"layout","layout":{"columns":2,"rows":1,"widgets":[
-              {"id":"futuro","type":"todoist","column":0,"row":0},
-              {"id":"next","type":"button","label":"Next","action":"media.next","column":1,"row":0}
-            ]}}
-        """
-
-        val layout = (ProtocolCodec.decode(text) as LayoutMessage).layout
-
-        assertEquals(listOf("next"), layout.widgets.map { it.id })
     }
 
     @Test

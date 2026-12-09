@@ -19,7 +19,4 @@ internal sealed class ServerOptions
     /// defectuosos o maliciosos que envíen mensajes enormes.
     /// </summary>
     public int MaxMessageBytes { get; set; } = 64 * 1024;
-
-    /// <summary>Archivo con el layout de la app móvil (relativo a la carpeta del ejecutable).</summary>
-    public string LayoutFile { get; set; } = "layout.json";
 }

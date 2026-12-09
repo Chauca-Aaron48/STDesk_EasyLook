@@ -43,6 +43,26 @@ data class MediaSessions(
         val matches = sessions.filter { it.sourceApp.contains(source, ignoreCase = true) }
         return matches.firstOrNull { it.isCurrent } ?: matches.firstOrNull()
     }
+
+    /**
+     * Una sesión por app, en el orden en que llegan. Si una app tiene varias (p. ej. dos
+     * ventanas de Brave), se queda la misma que el servidor elegiría con su "source": la
+     * actual o, si no, la primera. Así los botones de la tarjeta controlan lo que muestra.
+     */
+    fun byApp(): List<MediaSession> =
+        sessions.groupBy { it.appKey }.values.map { group ->
+            group.firstOrNull { it.isCurrent } ?: group.first()
+        }
+}
+
+/**
+ * Ordena las sesiones según el orden que eligió el usuario en el dock ([order], lista de
+ * appKey). Las apps que no están en [order] (nuevas) van al final, en el orden de llegada.
+ */
+fun List<MediaSession>.sortedByOrder(order: List<String>): List<MediaSession> {
+    val position = order.withIndex().associate { (index, appKey) -> appKey to index }
+    // sortedBy es estable: las que empatan (las nuevas) mantienen su orden relativo.
+    return sortedBy { position[it.appKey] ?: Int.MAX_VALUE }
 }
 
 /** Una app que reproduce en el PC (una entrada de [MediaSessions]). */
@@ -54,7 +74,20 @@ data class MediaSession(
     val albumTitle: String = "",
     val isPlaying: Boolean = false,
     val isCurrent: Boolean = false,
+    /** Id de la carátula; se descarga de `http://PC/assets/{id}`. null si no tiene. */
+    val artworkId: String? = null,
+    /** Icono instalado en Windows, disponible en el mismo endpoint de imágenes. */
+    val appIconId: String? = null,
 ) {
+    /**
+     * Nombre corto de la app, válido como filtro "source" para media.* y audio.*:
+     * - "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify" → "spotify" (apps de la Tienda: tras el "!");
+     * - "Brave" → "brave";
+     * - "vlc.exe" → "vlc".
+     */
+    val appKey: String
+        get() = sourceApp.substringAfterLast('!').lowercase().removeSuffix(".exe")
+
     /** La misma información en el formato que usa la tarjeta de "ahora suena". */
     fun toNowPlaying() = NowPlaying(
         hasSession = true,

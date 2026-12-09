@@ -32,7 +32,6 @@ Todos los mensajes son objetos JSON con un campo `type` que indica su tipo. Los 
 Teléfono                         PC
    │ ──── conexión WebSocket ───▶ │
    │ ◀─────────── hello ───────── │  versión + catálogo de integraciones y acciones
-   │ ◀─────────── layout ──────── │  qué widgets dibujar
    │ ◀─────────── state × N ───── │  último valor conocido de cada topic
    │                              │
    │ ──────────── invoke ───────▶ │  el usuario pulsa un botón
@@ -81,46 +80,6 @@ Ejemplo con argumentos: pasar a la siguiente canción **solo en Spotify**, aunqu
 
 La app debe comprobar `protocolVersion` y avisar si no la soporta.
 
-### `layout` (server-driven UI)
-
-```json
-{
-  "type": "layout",
-  "layout": {
-    "version": 1,
-    "columns": 4,
-    "rows": 3,
-    "widgets": [
-      { "id": "next", "type": "button", "label": "Next", "icon": "skip_next", "action": "media.next", "column": 2, "row": 1 }
-    ]
-  }
-}
-```
-
-Campos comunes de un widget: `id`, `type`, `column`, `row`, `columnSpan` (por defecto 1) y `rowSpan` (por defecto 1).
-
-| `type` | Campos propios | Comportamiento |
-|---|---|---|
-| `button` | `label`, `icon`, `action`, `args` (opcional) | Al pulsarlo envía `invoke` con `action` y, si los tiene, con `args` |
-| `nowPlaying` | `state`, `source` (opcional) | Sin `source`: muestra título, artista y estado del topic `state`. Con `source`: muestra la sesión de esa app, tomada del topic `media.sessions` |
-| `clock` | `format` | Reloj local del teléfono; no necesita al PC |
-| `volume` | `source` | Volumen de una app (su barra del mezclador de Windows), tomado del topic `audio.sessions`. Deslizar envía `audio.setVolume`; el icono de altavoz envía `audio.toggleMute`, ambos con `source` |
-
-Ejemplo de widget `volume` que ocupa dos celdas de alto:
-
-```json
-{ "id": "spotifyVolume", "type": "volume", "source": "spotify", "column": 4, "row": 0, "rowSpan": 2 }
-```
-
-Si la app recibe un widget de un tipo que no conoce, debe ignorarlo (no fallar), para mantener la compatibilidad hacia delante.
-
-Lo mismo con los campos: una app que no conozca `source` o `args` los ignora. Por eso un layout con controles por app debe incluir también `state`: las apps antiguas mostrarán la sesión actual y sus botones controlarán esa sesión, en lugar de fallar.
-
-```json
-{ "id": "spotifyCard", "type": "nowPlaying", "state": "media.nowPlaying", "source": "spotify", "column": 0, "row": 0, "columnSpan": 4 },
-{ "id": "spotifyNext", "type": "button", "label": "Next", "icon": "skip_next", "action": "media.next", "args": { "source": "spotify" }, "column": 2, "row": 1 }
-```
-
 ### `state`
 
 ```json
@@ -154,7 +113,8 @@ Solo se envía cuando el valor cambia.
         "artist": "Beachcrimes",
         "albumTitle": "Ain't In LA",
         "isPlaying": false,
-        "isCurrent": false
+        "isCurrent": false,
+        "artworkId": "3f9a1c0be27d4e81"
       },
       {
         "sourceApp": "Brave",
@@ -175,8 +135,20 @@ Solo se envía cuando el valor cambia.
 | `title`, `artist`, `albumTitle` | Lo que suena (pueden venir vacíos) |
 | `isPlaying` | `true` si está reproduciendo; `false` si está en pausa o detenida |
 | `isCurrent` | `true` en la sesión que también se publica en `media.nowPlaying` |
+| `artworkId` | Opcional. Id de la carátula (portada del álbum o miniatura del vídeo); no viene si la app no da ninguna |
+| `appIconId` | Opcional. Id del icono de la aplicación instalada en Windows, disponible en `GET /assets/{id}` |
 
 `sessions` es una lista vacía si no hay ninguna app reproduciendo. Va dentro de un objeto para poder añadir más campos en el futuro sin romper nada.
+
+### Carátulas: `GET /assets/{id}`
+
+Las imágenes no viajan por el WebSocket: se reenviarían enteras con cada cambio de estado (por ejemplo, al pausar). El estado solo lleva su id, y el teléfono descarga la imagen por HTTP del mismo puerto:
+
+```
+GET http://192.168.1.20:8765/assets/3f9a1c0be27d4e81
+```
+
+La respuesta trae la imagen con su `Content-Type` (normalmente `image/png` o `image/jpeg`), o `404` si ya no existe. El id se calcula a partir del contenido: la misma imagen siempre tiene la misma URL, así que el teléfono puede guardarla en caché sin límite de tiempo. El servidor solo conserva las últimas 64 imágenes.
 
 ### `result`
 
@@ -212,7 +184,7 @@ Comportamiento de `source` en las acciones `media.*`:
 | Topic | Datos |
 |---|---|
 | `media.nowPlaying` | `hasSession`, `title`, `artist`, `albumTitle`, `isPlaying`, `sourceApp` |
-| `media.sessions` | `sessions`: lista con `sourceApp`, `title`, `artist`, `albumTitle`, `isPlaying`, `isCurrent` |
+| `media.sessions` | `sessions`: lista con `sourceApp`, `title`, `artist`, `albumTitle`, `isPlaying`, `isCurrent` y, si hay carátula, `artworkId` |
 | `audio.sessions` | `sessions`: lista con `app`, `level`, `isMuted` |
 
 Comportamiento de `source` en las acciones `audio.*`:
@@ -246,8 +218,10 @@ Los sonidos del sistema no se incluyen.
 
 ## Versionado
 
-- **Cambios compatibles** (añadir acciones, topics, tipos de widget o campos opcionales): no cambian la versión.
+- **Cambios compatibles** (añadir acciones, topics, tipos de mensaje o campos opcionales): no cambian la versión.
 - **Cambios incompatibles** (renombrar o eliminar campos, cambiar significados): incrementan `protocolVersion`.
+
+La app debe ignorar los mensajes de un `type` que no conoce y los campos que no conoce, en lugar de fallar.
 
 ### Historial
 
@@ -256,3 +230,5 @@ Los sonidos del sistema no se incluyen.
 | 1 | Versión inicial: `invoke`, `hello`, `layout`, `state`, `result`, `error`; widgets `button`, `nowPlaying` y `clock`. |
 | 1 (compatible) | Control por app: topic `media.sessions`, argumento `source` en las acciones `media.*`, campo `args` en `button` y campo `source` en `nowPlaying`. |
 | 1 (compatible) | Volumen por app: topic `audio.sessions`, argumento `source` en las acciones `audio.*`, acción `audio.setVolume` y widget `volume`. |
+| 1 | Se elimina el mensaje `layout` y sus widgets. La app compone su interfaz a partir de los topics de estado. Las apps anteriores a este cambio ya no reciben su cuadrícula. |
+| 1 (compatible) | Carátulas: campo `artworkId` en `media.sessions` y ruta HTTP `GET /assets/{id}`. |

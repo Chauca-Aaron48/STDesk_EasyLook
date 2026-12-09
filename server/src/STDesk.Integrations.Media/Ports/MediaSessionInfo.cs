@@ -10,13 +10,20 @@ namespace STDesk.Integrations.Media.Ports;
 /// <param name="AlbumTitle">Álbum (puede venir vacío).</param>
 /// <param name="IsPlaying">true si está reproduciendo; false si está en pausa o detenida.</param>
 /// <param name="IsCurrent">true si es la sesión que Windows considera "actual".</param>
+/// <param name="ArtworkId">
+/// Id de la carátula en el almacén de archivos (se descarga de <c>/assets/{id}</c>), o null si no
+/// tiene. El adaptador no lo rellena: lo añade la integración.
+/// </param>
+/// <param name="AppIconId">Id del icono de la aplicación en el almacén de imágenes, si está disponible.</param>
 public sealed record MediaSessionInfo(
     string SourceApp,
     string Title,
     string Artist,
     string AlbumTitle,
     bool IsPlaying,
-    bool IsCurrent)
+    bool IsCurrent,
+    string? ArtworkId = null,
+    string? AppIconId = null)
 {
     /// <summary>Convierte la sesión al formato del topic "media.nowPlaying".</summary>
     public NowPlaying ToNowPlaying() =>

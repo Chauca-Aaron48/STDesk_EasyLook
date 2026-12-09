@@ -3,7 +3,9 @@ package io.github.chaucaaaron48.stdesk.ui
 import io.github.chaucaaaron48.stdesk.data.DeckRepository
 import io.github.chaucaaaron48.stdesk.data.FakeDeckConnection
 import io.github.chaucaaaron48.stdesk.data.protocol.InvokeMessage
+import io.github.chaucaaaron48.stdesk.data.artwork.ArtworkLoader
 import io.github.chaucaaaron48.stdesk.data.settings.AddressStore
+import io.github.chaucaaaron48.stdesk.data.settings.AppOrderStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -13,6 +15,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -30,6 +33,13 @@ class DeckViewModelTest {
         }
     }
 
+    private class InMemoryAppOrderStore(var saved: List<String> = emptyList()) : AppOrderStore {
+        override fun load() = saved
+        override fun save(order: List<String>) {
+            saved = order
+        }
+    }
+
     private val dispatcher = UnconfinedTestDispatcher()
     private val connection = FakeDeckConnection()
 
@@ -43,8 +53,10 @@ class DeckViewModelTest {
 
     private fun runViewModelTest(body: suspend TestScope.() -> Unit) = runTest(dispatcher) { body() }
 
-    private fun TestScope.createViewModel(store: AddressStore) =
-        DeckViewModel(DeckRepository(connection, backgroundScope), store)
+    private fun TestScope.createViewModel(
+        store: AddressStore,
+        orderStore: AppOrderStore = InMemoryAppOrderStore(),
+    ) = DeckViewModel(DeckRepository(connection, backgroundScope), store, orderStore, ArtworkLoader(OkHttpClient()))
 
     @Test
     fun `al abrir la app reconecta con la ultima direccion`() = runViewModelTest {
@@ -98,5 +110,18 @@ class DeckViewModelTest {
         viewModel.invoke("media.next", args)
 
         assertEquals(listOf(InvokeMessage(action = "media.next", args = args)), connection.sent)
+    }
+
+    @Test
+    fun `reorderApps guarda el orden y conserva las apps que no suenan`() = runViewModelTest {
+        // Antes: spotify, vlc, brave. Ahora suenan spotify y brave, y se arrastra brave delante.
+        val orderStore = InMemoryAppOrderStore(saved = listOf("spotify", "vlc", "brave"))
+        val viewModel = createViewModel(InMemoryAddressStore(), orderStore)
+
+        viewModel.reorderApps(listOf("brave", "spotify"))
+
+        // vlc no suena, pero se recuerda (al final) para cuando vuelva.
+        assertEquals(listOf("brave", "spotify", "vlc"), orderStore.saved)
+        assertEquals(listOf("brave", "spotify", "vlc"), viewModel.appOrder.value)
     }
 }
