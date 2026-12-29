@@ -178,7 +178,7 @@ fun MediaDetail(
  * Se toca o arrastra para fijar el nivel; el altavoz silencia la app.
  */
 @Composable
-private fun VolumeBar(
+internal fun VolumeBar(
     appName: String,
     audio: AudioSession?,
     enabled: Boolean,

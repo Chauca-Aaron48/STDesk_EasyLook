@@ -128,5 +128,6 @@ fun displayName(appKey: String): String = appKey.replaceFirstChar { it.uppercase
 fun cardTintFor(appKey: String): Color = when (appKey) {
     "spotify" -> StDeskColors.CardGreen
     "brave" -> StDeskColors.CardOrange
+    "discord" -> StDeskColors.CardBlurple
     else -> StDeskColors.CardPurple
 }

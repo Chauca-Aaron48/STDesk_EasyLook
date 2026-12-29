@@ -1,0 +1,36 @@
+<!--
+  Integración "discord": micrófono, auriculares y llamada de voz de Discord.
+
+  Habla con la app de escritorio de Discord por su canal local (RPC por tubería con nombre),
+  el mismo que usan el Stream Deck y otras herramientas. Requiere una aplicación propia en el
+  portal de desarrolladores de Discord (Client ID y Client Secret).
+
+  Estructura hexagonal interna:
+    DiscordIntegration.cs → conexión, autorización, acciones y publicación de discord.voice
+    DiscordVoiceTracker.cs → convierte las respuestas y eventos de Discord en el estado (lógica pura)
+    Rpc/                   → protocolo RPC de Discord (mensajes, comandos, eventos)
+    Ports/                 → qué se necesita (tubería, OAuth, guardar el token, icono)
+    Adapters/              → cómo se hace (NamedPipe, HttpClient, DPAPI, icono de Windows)
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\STDesk.Core\STDesk.Core.csproj" />
+    <ProjectReference Include="..\STDesk.Platform.Windows\STDesk.Platform.Windows.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="STDesk.Integrations.Discord.Tests" />
+  </ItemGroup>
+
+</Project>

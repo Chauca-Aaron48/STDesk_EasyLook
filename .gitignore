@@ -6,3 +6,27 @@
 bin/
 obj/
 TestResults/
+
+# Configuración privada de cada PC (secretos como el Client Secret de Discord)
+appsettings.Local.json
+appsettings.Development.json
+*.secrets.json
+.env
+.env.*
+
+# Tokens guardados (normalmente en %LOCALAPPDATA%\STDesk, por si se copian aquí)
+discord-token.bin
+
+# Certificados y claves privadas
+*.pfx
+*.p12
+*.pem
+*.key
+
+# Firma de la app Android
+*.jks
+*.keystore
+keystore.properties
+
+# Notas personales
+IDEAS_EASYLOOK.md

@@ -54,4 +54,18 @@ object StDeskColors {
     val CardGreen = Color(0x476EFF5B)
     val CardOrange = Color(0x78D27812)
     val CardPurple = Color(0x38A32CDB)
+
+    /** Tinte de la tarjeta de Discord: su azul violáceo ("blurple"), translúcido. */
+    val CardBlurple = Color(0x5C5865F2)
+
+    /** Aro alrededor de quien habla en Discord (el verde que usa Discord). */
+    val Speaking = Color(0xFF23A55A)
+
+    /** Fondo del micrófono o los auriculares cuando están silenciados. */
+    val MutedButton = Color(0xFFE5484D)
+
+    /** Calidad de la conexión de voz de Discord (colores claros, para leerse sobre la tarjeta). */
+    val ConnectionGood = Color(0xFF57F287)
+    val ConnectionMedium = Color(0xFFFEE75C)
+    val ConnectionBad = Color(0xFFFF7A7D)
 }

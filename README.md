@@ -27,6 +27,7 @@ server/
 │   ├── STDesk.Integrations.Media/    Plugin: reproducción y canción actual (Windows Media Session API)
 │   ├── STDesk.Integrations.Audio/    Plugin: volumen del sistema
 │   ├── STDesk.Integrations.PictureInPicture/  Plugin: ventana flotante del navegador en el móvil
+│   ├── STDesk.Integrations.Discord/  Plugin: micrófono, auriculares y llamada de Discord (RPC local)
 │   └── STDesk.Server/                Host: WebSocket, protocolo, estado, despacho de acciones
 └── tests/                            xUnit
 protocol/PROTOCOL.md                  Contrato de mensajes entre PC y móvil (v1)
@@ -58,6 +59,17 @@ dotnet run --project src/STDesk.Server
 La consola muestra la dirección para el teléfono, p. ej. `ws://192.168.1.20:8765/ws`. La primera vez, permite el acceso en el firewall de Windows en **Redes privadas**.
 
 Desde Visual Studio: abrir `server/STDesk.slnx`, elegir `STDesk.Server` como proyecto de inicio y pulsar F5.
+
+### Discord (opcional)
+
+1. En [discord.com/developers/applications](https://discord.com/developers/applications) crea una aplicación y, en **OAuth2**, añade el redirect `http://localhost`.
+2. Copia su Client ID y su Client Secret en `server/src/STDesk.Server/appsettings.Local.json` (está en `.gitignore`, nunca se sube):
+
+   ```json
+   { "Discord": { "ClientId": "...", "ClientSecret": "..." } }
+   ```
+
+3. Con Discord abierto, arranca el servidor: la primera vez Discord pide autorizar a STDesk. El permiso se guarda cifrado (DPAPI) en `%LOCALAPPDATA%\STDesk`.
 
 ## Probar sin el teléfono
 
@@ -91,3 +103,11 @@ dotnet test
 - [ ] Fase 3: integraciones nuevas (Todoist, Discord, monitores por DDC/CI, portada del álbum, volumen exacto con Core Audio)
 - [ ] Fase 4: editor de layout desde el teléfono
 - [ ] App de bandeja del sistema, inicio con Windows y descubrimiento automático en la red
+
+## Licencia
+
+Distribuido bajo la licencia [Apache 2.0](LICENSE) © 2026 Aaron Chauca (Chauca-Aaron48). Ver [NOTICE](NOTICE) para la autoría.
+
+Este repositorio es la única versión oficial de STDesk. Las copias o versiones modificadas por terceros no están revisadas ni respaldadas por el autor, que no se hace responsable de ellas.
+
+STDesk es un proyecto independiente y no está afiliado, patrocinado ni respaldado por Discord, Spotify ni Microsoft. Los nombres y marcas mencionados pertenecen a sus respectivos dueños.

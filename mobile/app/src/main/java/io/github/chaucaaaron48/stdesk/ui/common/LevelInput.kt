@@ -92,9 +92,15 @@ fun rememberLevelInput(serverLevel: Int?, onLevelChange: (Int) -> Unit): LevelIn
 /**
  * Gestos de una barra: tocar o arrastrar fija el nivel según la posición del dedo.
  *
- * @param orientation vertical (0 abajo, 100 arriba) u horizontal (0 izquierda, 100 derecha).
+ * @param orientation vertical (0 abajo, máximo arriba) u horizontal (0 izquierda, máximo derecha).
+ * @param maxLevel nivel del extremo de la barra (100 en el volumen de Windows, 200 en Discord).
  */
-fun Modifier.levelGestures(input: LevelInput, enabled: Boolean, orientation: Orientation): Modifier {
+fun Modifier.levelGestures(
+    input: LevelInput,
+    enabled: Boolean,
+    orientation: Orientation,
+    maxLevel: Int = MAX_LEVEL,
+): Modifier {
     if (!enabled) return this
 
     fun levelAt(position: Offset, size: IntSize): Int {
@@ -102,15 +108,15 @@ fun Modifier.levelGestures(input: LevelInput, enabled: Boolean, orientation: Ori
             Orientation.Vertical -> 1f - position.y / size.height
             Orientation.Horizontal -> position.x / size.width
         }
-        return (fraction * MAX_LEVEL).toInt().coerceIn(0, MAX_LEVEL)
+        return (fraction * maxLevel).toInt().coerceIn(0, maxLevel)
     }
 
     // pointerInput(input, orientation): los gestos se recrean solo si cambian estas claves.
     return this
-        .pointerInput(input, orientation) {
+        .pointerInput(input, orientation, maxLevel) {
             detectTapGestures { offset -> input.set(levelAt(offset, size)) }
         }
-        .pointerInput(input, orientation) {
+        .pointerInput(input, orientation, maxLevel) {
             val onStart = { offset: Offset -> input.startDrag(levelAt(offset, size)) }
             val onEnd = { input.endDrag() }
             when (orientation) {

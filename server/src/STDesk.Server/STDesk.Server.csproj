@@ -19,11 +19,18 @@
     <ProjectReference Include="..\STDesk.Integrations.Media\STDesk.Integrations.Media.csproj" />
     <ProjectReference Include="..\STDesk.Integrations.Audio\STDesk.Integrations.Audio.csproj" />
     <ProjectReference Include="..\STDesk.Integrations.PictureInPicture\STDesk.Integrations.PictureInPicture.csproj" />
+    <ProjectReference Include="..\STDesk.Integrations.Discord\STDesk.Integrations.Discord.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Las clases del servidor son "internal", pero el proyecto de tests necesita verlas. -->
     <InternalsVisibleTo Include="STDesk.Server.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Secretos de este PC (Client Secret de Discord): nunca dentro de una publicación
+         (dotnet publish). Quien use el ejecutable pone su propio appsettings.Local.json. -->
+    <Content Update="appsettings.Local.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
 </Project>
