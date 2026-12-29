@@ -9,6 +9,7 @@ object Topics {
     const val MEDIA_SESSIONS = "media.sessions"
     const val AUDIO_SESSIONS = "audio.sessions"
     const val PIP_WINDOW = "pip.window"
+    const val DISCORD_VOICE = "discord.voice"
 }
 
 /** Fuentes de vídeo del PC, en `/video/{id}`. */
@@ -82,10 +83,13 @@ data class MediaSessions(
  * Ordena las sesiones según el orden que eligió el usuario en el dock ([order], lista de
  * appKey). Las apps que no están en [order] (nuevas) van al final, en el orden de llegada.
  */
-fun List<MediaSession>.sortedByOrder(order: List<String>): List<MediaSession> {
-    val position = order.withIndex().associate { (index, appKey) -> appKey to index }
+fun List<MediaSession>.sortedByOrder(order: List<String>): List<MediaSession> = sortedByOrder(order) { it.appKey }
+
+/** Igual que el anterior, para cualquier lista: [appKey] dice de qué app es cada elemento. */
+fun <T> List<T>.sortedByOrder(order: List<String>, appKey: (T) -> String): List<T> {
+    val position = order.withIndex().associate { (index, key) -> key to index }
     // sortedBy es estable: las que empatan (las nuevas) mantienen su orden relativo.
-    return sortedBy { position[it.appKey] ?: Int.MAX_VALUE }
+    return sortedBy { position[appKey(it)] ?: Int.MAX_VALUE }
 }
 
 /** Una app que reproduce en el PC (una entrada de [MediaSessions]). */
@@ -150,4 +154,89 @@ data class AudioSession(
     val app: String = "",
     val level: Int = 0,
     val isMuted: Boolean = false,
+)
+
+/** Valores de [DiscordVoice.status]. */
+object DiscordStatus {
+    /** Falta el Client ID / Client Secret en el PC: Discord no se muestra. */
+    const val NOT_CONFIGURED = "notConfigured"
+
+    /** Discord no está abierto en el PC: tampoco se muestra. */
+    const val DISCORD_CLOSED = "discordClosed"
+
+    /** Discord muestra en el PC la ventana para autorizar a STDesk. */
+    const val WAITING_AUTHORIZATION = "waitingAuthorization"
+
+    /** Se rechazó la autorización (o falló): se puede reintentar con `discord.retry`. */
+    const val AUTHORIZATION_FAILED = "authorizationFailed"
+
+    const val CONNECTED = "connected"
+}
+
+/**
+ * Datos del topic [Topics.DISCORD_VOICE]: tu micrófono y auriculares en Discord, el canal de
+ * voz en el que estás y quién está dentro.
+ */
+@Serializable
+data class DiscordVoice(
+    val status: String = DiscordStatus.NOT_CONFIGURED,
+    val isMuted: Boolean = false,
+    val isDeafened: Boolean = false,
+    /** Canal de voz actual; null si no estás en ninguno. */
+    val channel: DiscordChannel? = null,
+    /** Personas del canal: tú primero y el resto por nombre. */
+    val members: List<DiscordMember> = emptyList(),
+    /** Icono de Discord, en `/assets/{id}`. */
+    val appIconId: String? = null,
+    /** Volumen de tu micrófono, de 0 a [DiscordActions.MAX_INPUT_VOLUME]; null si aún no se sabe. */
+    val inputVolume: Int? = null,
+    /** Uno de [DiscordConnectionState]; null si no estás en un canal. */
+    val connectionState: String? = null,
+    /** Último ping al servidor de voz, en ms; null si no se ha medido. */
+    val ping: Int? = null,
+) {
+    /** Hay algo que mostrar: STDesk está configurado y Discord abierto. */
+    val isAvailable: Boolean
+        get() = status != DiscordStatus.NOT_CONFIGURED && status != DiscordStatus.DISCORD_CLOSED
+
+    val isConnected: Boolean
+        get() = status == DiscordStatus.CONNECTED
+
+    companion object {
+        /** appKey de la tarjeta de Discord (el mismo nombre que su barra en "audio.sessions"). */
+        const val APP_KEY = "discord"
+    }
+}
+
+/** Valores de [DiscordVoice.connectionState]. */
+object DiscordConnectionState {
+    const val CONNECTED = "connected"
+    const val CONNECTING = "connecting"
+    const val NO_ROUTE = "noRoute"
+    const val DISCONNECTED = "disconnected"
+}
+
+@Serializable
+data class DiscordChannel(
+    val id: String = "",
+    val name: String = "",
+)
+
+/**
+ * Una persona del canal de voz.
+ *
+ * @property volume volumen con el que la oyes, de 0 a 200 (100 = normal).
+ * @property isSelf eres tú (no tiene barra de volumen).
+ * @property avatarId foto de perfil en `/assets/{id}`; null si no tiene (se muestra su inicial).
+ */
+@Serializable
+data class DiscordMember(
+    val id: String = "",
+    val name: String = "",
+    val volume: Int = 100,
+    val isSpeaking: Boolean = false,
+    val isMuted: Boolean = false,
+    val isDeafened: Boolean = false,
+    val isSelf: Boolean = false,
+    val avatarId: String? = null,
 )

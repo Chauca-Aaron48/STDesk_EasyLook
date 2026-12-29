@@ -10,6 +10,7 @@ using System.Text;
 using STDesk.Core.Assets;
 using STDesk.Core.State;
 using STDesk.Integrations.Audio;
+using STDesk.Integrations.Discord;
 using STDesk.Integrations.Media;
 using STDesk.Integrations.PictureInPicture;
 using STDesk.Server.Actions;
@@ -27,6 +28,10 @@ using STDesk.Server.WebSockets;
 Console.OutputEncoding = Encoding.UTF8;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Datos privados de este PC (p. ej. el Client Secret de Discord). Este archivo está en
+// .gitignore: nunca se sube al repositorio. Sus valores pisan los de appsettings.json.
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: false);
 
 // ── Configuración ────────────────────────────────────────────────────────────
 // Se lee la sección "Server" de appsettings.json; si falta, se usan los valores por defecto.
@@ -66,6 +71,8 @@ builder.Services.AddHostedService<IntegrationHost>();
 builder.Services.AddMediaIntegration();
 builder.Services.AddAudioIntegration();
 builder.Services.AddPictureInPictureIntegration();
+builder.Services.AddDiscordIntegration(
+    builder.Configuration.GetSection(DiscordOptions.SectionName).Get<DiscordOptions>() ?? new DiscordOptions());
 
 // Vídeo en directo que ofrecen las integraciones (p. ej. la ventana flotante del navegador).
 builder.Services.AddSingleton<VideoEndpoint>();

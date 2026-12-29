@@ -5,12 +5,14 @@
     <Project Path="src/STDesk.Integrations.Media/STDesk.Integrations.Media.csproj" />
     <Project Path="src/STDesk.Integrations.Audio/STDesk.Integrations.Audio.csproj" />
     <Project Path="src/STDesk.Integrations.PictureInPicture/STDesk.Integrations.PictureInPicture.csproj" />
+    <Project Path="src/STDesk.Integrations.Discord/STDesk.Integrations.Discord.csproj" />
     <Project Path="src/STDesk.Server/STDesk.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/STDesk.Integrations.Audio.Tests/STDesk.Integrations.Audio.Tests.csproj" />
     <Project Path="tests/STDesk.Integrations.Media.Tests/STDesk.Integrations.Media.Tests.csproj" />
     <Project Path="tests/STDesk.Integrations.PictureInPicture.Tests/STDesk.Integrations.PictureInPicture.Tests.csproj" />
+    <Project Path="tests/STDesk.Integrations.Discord.Tests/STDesk.Integrations.Discord.Tests.csproj" />
     <Project Path="tests/STDesk.Server.Tests/STDesk.Server.Tests.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">

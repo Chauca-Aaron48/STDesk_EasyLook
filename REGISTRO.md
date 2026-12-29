@@ -15,3 +15,11 @@
 - 2026-12-09 `NavPicInPic`: captura de 18 a 30 fps (3 fotogramas comprimiéndose a la vez y ritmo con `FramePacer`).
 - 2026-12-09 `NavPicInPic`: botón de cerrar en el detalle de la tarjeta (junto al de imagen en imagen) y cerrar siempre visible en el reproductor.
 - 2026-12-09 `NavPicInPic`: reproductor sin barra de título; botones de esquina iguales en todo (48 dp, arriba a la derecha) y cerrar en rojo al presionarlo.
+- 2026-12-09 `integracionDiscord`: plugin `discord` (RPC local por `\.\pipe\discord-ipc-N`, OAuth con token DPAPI) publica `discord.voice` y acciones de micro, ensordecer y volumen por persona; icono de apps movido a Platform.Windows.
+- 2026-12-09 `integracionDiscord`: tarjeta y detalle de Discord en Android (canal, quién habla, micro/auriculares, volumen 0-200 por persona y barra de la app); carrusel con `HomeItem`.
+- 2026-12-28 `integracionDiscord`: licencia Apache 2.0 (`LICENSE`), autoría en `NOTICE` y sección de licencia y avisos de no afiliación en el README.
+- 2026-12-28 `integracionDiscord`: `.gitignore` ampliado (configuración local, `.env`, token de Discord, certificados y claves de firma Android).
+- 2026-12-28 `integracionDiscord`: acción `discord.leaveChannel` (`SELECT_VOICE_CHANNEL` sin canal) con botón rojo de colgar en la tarjeta y el detalle; barra de desplazamiento en la lista de personas. Dejar de compartir pantalla no existe en el RPC de Discord.
+- 2026-12-28 `integracionDiscord`: fotos de perfil de la llamada: el PC las descarga una vez del CDN de Discord (`IDiscordAvatarDownloader`), las sirve por `/assets` y publica `avatarId` por persona; la app las muestra y, sin foto, deja la inicial.
+- 2026-12-28 `integracionDiscord`: calidad de la conexión de voz (evento `VOICE_CONNECTION_STATUS` → `connectionState` y `ping`, con barras verde/amarilla/roja en la cabecera) y volumen del micrófono (`inputVolume` y acción `discord.setInputVolume`, barra en el detalle).
+- 2026-12-28 `integracionDiscord`: `appsettings.Local.json` excluido de `dotnet publish` (`CopyToPublishDirectory=Never`).

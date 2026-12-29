@@ -194,6 +194,12 @@ Mensaje que no corresponde a ninguna petición concreta (JSON mal formado, `type
 | `audio.volumeDown` | `source` (opcional) | Bajar volumen |
 | `audio.toggleMute` | `source` (opcional) | Silenciar / activar sonido |
 | `audio.setVolume` | `source` (obligatorio), `level` (entero de 0 a 100) | Fijar el volumen exacto de una app |
+| `discord.toggleMute` | — | Silenciar / activar tu micrófono en Discord |
+| `discord.toggleDeaf` | — | Ensordecerte / dejar de ensordecerte en Discord |
+| `discord.setUserVolume` | `userId` (obligatorio), `volume` (entero de 0 a 200) | Volumen con el que oyes a una persona de la llamada (100 = normal) |
+| `discord.setInputVolume` | `volume` (entero de 0 a 100) | Volumen de tu micrófono en Discord |
+| `discord.leaveChannel` | — | Salir del canal de voz (si compartías pantalla, también se corta) |
+| `discord.retry` | — | Volver a pedir la autorización en Discord tras rechazarla |
 
 Comportamiento de `source` en las acciones `media.*`:
 
@@ -206,6 +212,7 @@ Comportamiento de `source` en las acciones `media.*`:
 | `media.sessions` | `sessions`: lista con `sourceApp`, `title`, `artist`, `albumTitle`, `isPlaying`, `isCurrent` y, si hay carátula, `artworkId` |
 | `audio.sessions` | `sessions`: lista con `app`, `level`, `isMuted` |
 | `pip.window` | `isOpen`, `sourceApp`, `title`, `width`, `height` |
+| `discord.voice` | `status`, `isMuted`, `isDeafened`, `channel`, `members`, `appIconId`, `inputVolume`, `connectionState`, `ping` |
 
 Comportamiento de `source` en las acciones `audio.*`:
 
@@ -253,6 +260,19 @@ Los sonidos del sistema no se incluyen.
 | `title` | Título de la ventana |
 | `width`, `height` | Tamaño de la ventana en píxeles |
 
+`discord.voice` es la llamada de Discord en el PC: tu micrófono y auriculares, el canal de voz y quién está dentro. El volumen de la app Discord entera no va aquí: es su sesión en `audio.sessions`.
+
+| Campo | Descripción |
+|---|---|
+| `status` | `notConfigured` (faltan `Discord:ClientId` y `Discord:ClientSecret` en el PC), `discordClosed`, `waitingAuthorization` (Discord muestra en el PC la ventana para autorizar a STDesk), `authorizationFailed` (se rechazó; `discord.retry` pregunta de nuevo) o `connected`. Solo con `connected` vienen los demás datos |
+| `isMuted`, `isDeafened` | Tu micrófono y tus auriculares |
+| `channel` | `{ id, name }` del canal de voz; no viene si no estás en ninguno |
+| `members` | Personas del canal (tú primero, el resto por nombre): `id`, `name`, `volume` (0-200), `isSpeaking`, `isMuted`, `isDeafened`, `isSelf` y, opcional, `avatarId` (foto de perfil en `GET /assets/{id}`; falta si no tiene o aún no se descargó, y entonces se muestra la inicial) |
+| `appIconId` | Opcional. Icono de Discord en `GET /assets/{id}` |
+| `inputVolume` | Opcional. Volumen de tu micrófono, de 0 a 100 |
+| `connectionState` | Opcional; solo dentro de un canal. `connected`, `connecting`, `noRoute` (Discord no llega al servidor de voz) o `disconnected` |
+| `ping` | Opcional. Último ping al servidor de voz en ms; solo con `connectionState: connected` |
+
 ## Versionado
 
 - **Cambios compatibles** (añadir acciones, topics, tipos de mensaje o campos opcionales): no cambian la versión.
@@ -270,3 +290,4 @@ La app debe ignorar los mensajes de un `type` que no conoce y los campos que no 
 | 1 | Se elimina el mensaje `layout` y sus widgets. La app compone su interfaz a partir de los topics de estado. Las apps anteriores a este cambio ya no reciben su cuadrícula. |
 | 1 (compatible) | Carátulas: campo `artworkId` en `media.sessions` y ruta HTTP `GET /assets/{id}`. |
 | 1 (compatible) | Imagen en imagen: topic `pip.window` y vídeo en directo por `/video/{id}`. |
+| 1 (compatible) | Discord: topic `discord.voice` y acciones `discord.toggleMute`, `discord.toggleDeaf`, `discord.setUserVolume`, `discord.setInputVolume`, `discord.leaveChannel` y `discord.retry`. |

@@ -66,8 +66,8 @@ import io.github.chaucaaaron48.stdesk.R
 import io.github.chaucaaaron48.stdesk.data.artwork.ArtworkLoader
 import io.github.chaucaaaron48.stdesk.data.connection.ConnectionState
 import io.github.chaucaaaron48.stdesk.data.protocol.AudioActions
+import io.github.chaucaaaron48.stdesk.data.protocol.DiscordActions
 import io.github.chaucaaaron48.stdesk.data.protocol.MediaActions
-import io.github.chaucaaaron48.stdesk.data.protocol.MediaSession
 import io.github.chaucaaaron48.stdesk.data.protocol.ProtocolCodec
 import io.github.chaucaaaron48.stdesk.data.protocol.SOURCE_ARGUMENT
 import io.github.chaucaaaron48.stdesk.data.protocol.Topics
@@ -136,6 +136,10 @@ fun HomeScreen(
         mediaTopic?.let(ProtocolCodec::decodeMediaSessions)?.byApp().orEmpty().sortedByOrder(appOrder)
     }
     val audio = remember(audioTopic) { audioTopic?.let(ProtocolCodec::decodeAudioSessions) }
+    val discordTopic = topics[Topics.DISCORD_VOICE]
+    val discord = remember(discordTopic) { discordTopic?.let(ProtocolCodec::decodeDiscordVoice) }
+    // Tarjetas del carrusel: las apps que suenan y, si está abierto, Discord.
+    val items = remember(sessions, discord, appOrder) { homeItems(sessions, discord, appOrder) }
     // Ventana flotante del navegador abierta en el PC; null si no hay ninguna.
     val pipTopic = topics[Topics.PIP_WINDOW]
     val pip = remember(pipTopic) { pipTopic?.let(ProtocolCodec::decodePipWindow)?.takeIf { it.isOpen } }
@@ -172,9 +176,19 @@ fun HomeScreen(
     fun invokeFor(appKey: String, action: String) =
         onInvoke(action, buildJsonObject { put(SOURCE_ARGUMENT, appKey) })
 
+    // Barra de volumen de una app en el mezclador de Windows.
+    fun setAppVolume(appKey: String, level: Int) = onInvoke(
+        AudioActions.SET_VOLUME,
+        buildJsonObject {
+            put(SOURCE_ARGUMENT, appKey)
+            put(AudioActions.LEVEL_ARGUMENT, level)
+        },
+    )
+
     // ── Detalle ─────────────────────────────────────────────────────────────
-    // Tarjeta ampliada. Si la app deja de sonar mientras está abierta, se cierra sola.
-    val detailKey = sessions.firstOrNull { it.appKey == openAppKey }?.appKey
+    // Tarjeta ampliada. Si la app deja de sonar (o se cierra Discord) mientras está abierta,
+    // se cierra sola.
+    val detailKey = items.firstOrNull { it.appKey == openAppKey }?.appKey
     LaunchedEffect(detailKey) {
         if (detailKey == null) openAppKey = null
     }
@@ -221,12 +235,13 @@ fun HomeScreen(
                         ) { if (it != null) BACKDROP_SCALE else 1f }
 
                         HomeContent(
-                            sessions = sessions,
+                            items = items,
                             detailTransition = detailTransition,
                             enabled = enabled,
                             entranceMillis = entranceMillis,
-                            onOpen = { openAppKey = it.appKey },
+                            onOpen = { openAppKey = it },
                             onInvoke = ::invokeFor,
+                            onInvokeDiscord = { action -> onInvoke(action, null) },
                             onReorder = onReorder,
                             pipAppKey = pip?.sourceApp,
                             onOpenPip = { isPipPlayerOpen = true },
@@ -247,8 +262,39 @@ fun HomeScreen(
                         ) { appKey ->
                             // Mientras se cierra, la app puede haber dejado de sonar: entonces no
                             // hay nada que dibujar en este lado.
-                            val session = sessions.firstOrNull { it.appKey == appKey }
-                            if (appKey != null && session != null) {
+                            val item = items.firstOrNull { it.appKey == appKey }
+                            val session = (item as? HomeItem.Media)?.session
+                            if (appKey != null && item is HomeItem.Discord) {
+                                CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+                                    DiscordDetail(
+                                        voice = item.voice,
+                                        audio = audio?.find(appKey),
+                                        enabled = enabled,
+                                        onClose = { openAppKey = null },
+                                        onToggleMute = { onInvoke(DiscordActions.TOGGLE_MUTE, null) },
+                                        onToggleDeaf = { onInvoke(DiscordActions.TOGGLE_DEAF, null) },
+                                        onLeave = { onInvoke(DiscordActions.LEAVE_CHANNEL, null) },
+                                        onRetry = { onInvoke(DiscordActions.RETRY, null) },
+                                        onUserVolumeChange = { userId, volume ->
+                                            onInvoke(
+                                                DiscordActions.SET_USER_VOLUME,
+                                                buildJsonObject {
+                                                    put(DiscordActions.USER_ID_ARGUMENT, userId)
+                                                    put(DiscordActions.VOLUME_ARGUMENT, volume)
+                                                },
+                                            )
+                                        },
+                                        onInputVolumeChange = { volume ->
+                                            onInvoke(
+                                                DiscordActions.SET_INPUT_VOLUME,
+                                                buildJsonObject { put(DiscordActions.VOLUME_ARGUMENT, volume) },
+                                            )
+                                        },
+                                        onVolumeChange = { level -> setAppVolume(appKey, level) },
+                                        onToggleAppMute = { invokeFor(appKey, AudioActions.TOGGLE_MUTE) },
+                                    )
+                                }
+                            } else if (appKey != null && session != null) {
                                 CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
                                     MediaDetail(
                                         session = session,
@@ -258,15 +304,7 @@ fun HomeScreen(
                                         onPrevious = { invokeFor(appKey, MediaActions.PREVIOUS) },
                                         onPlayPause = { invokeFor(appKey, MediaActions.PLAY_PAUSE) },
                                         onNext = { invokeFor(appKey, MediaActions.NEXT) },
-                                        onVolumeChange = { level ->
-                                            onInvoke(
-                                                AudioActions.SET_VOLUME,
-                                                buildJsonObject {
-                                                    put(SOURCE_ARGUMENT, appKey)
-                                                    put(AudioActions.LEVEL_ARGUMENT, level)
-                                                },
-                                            )
-                                        },
+                                        onVolumeChange = { level -> setAppVolume(appKey, level) },
                                         onToggleMute = { invokeFor(appKey, AudioActions.TOGGLE_MUTE) },
                                         onOpenPip = { isPipPlayerOpen = true }.takeIf { appKey == pip?.sourceApp },
                                     )
@@ -343,12 +381,13 @@ fun HomeScreen(
  */
 @Composable
 private fun HomeContent(
-    sessions: List<MediaSession>,
+    items: List<HomeItem>,
     detailTransition: Transition<String?>,
     enabled: Boolean,
     entranceMillis: () -> Float,
-    onOpen: (MediaSession) -> Unit,
+    onOpen: (appKey: String) -> Unit,
     onInvoke: (appKey: String, action: String) -> Unit,
+    onInvokeDiscord: (action: String) -> Unit,
     onReorder: (List<String>) -> Unit,
     pipAppKey: String?,
     onOpenPip: () -> Unit,
@@ -361,7 +400,7 @@ private fun HomeContent(
 
     Column(modifier = modifier.padding(top = 26.dp)) {
         // Fundido entre el mensaje "No suena nada" y el carrusel.
-        Crossfade(targetState = sessions.isEmpty(), animationSpec = StDeskMotion.effects(), label = "carrusel") { isEmpty ->
+        Crossfade(targetState = items.isEmpty(), animationSpec = StDeskMotion.effects(), label = "carrusel") { isEmpty ->
             if (isEmpty) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -378,7 +417,7 @@ private fun HomeContent(
                     contentPadding = PaddingValues(horizontal = SIDE_PADDING),
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    itemsIndexed(sessions, key = { _, session -> session.appKey }) { index, session ->
+                    itemsIndexed(items, key = { _, item -> item.appKey }) { index, item ->
                         // El hueco mantiene su tamaño aunque la tarjeta esté oculta (abierta en
                         // el detalle), para que las demás no se muevan.
                         Box(
@@ -395,21 +434,33 @@ private fun HomeContent(
                                 .size(MediaCardWidth, MediaCardHeight),
                         ) {
                             detailTransition.AnimatedVisibility(
-                                visible = { it != session.appKey },
+                                visible = { it != item.appKey },
                                 enter = fadeIn(StDeskMotion.effects()),
                                 exit = fadeOut(StDeskMotion.fastEffects()),
                             ) {
                                 CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
-                                    MediaCard(
-                                        session = session,
-                                        enabled = enabled,
-                                        onOpen = { onOpen(session) },
-                                        onPrevious = { onInvoke(session.appKey, MediaActions.PREVIOUS) },
-                                        onPlayPause = { onInvoke(session.appKey, MediaActions.PLAY_PAUSE) },
-                                        onNext = { onInvoke(session.appKey, MediaActions.NEXT) },
-                                        // Solo el navegador que tiene la ventana flotante abierta.
-                                        onOpenPip = onOpenPip.takeIf { session.appKey == pipAppKey },
-                                    )
+                                    when (item) {
+                                        is HomeItem.Media -> MediaCard(
+                                            session = item.session,
+                                            enabled = enabled,
+                                            onOpen = { onOpen(item.appKey) },
+                                            onPrevious = { onInvoke(item.appKey, MediaActions.PREVIOUS) },
+                                            onPlayPause = { onInvoke(item.appKey, MediaActions.PLAY_PAUSE) },
+                                            onNext = { onInvoke(item.appKey, MediaActions.NEXT) },
+                                            // Solo el navegador que tiene la ventana flotante abierta.
+                                            onOpenPip = onOpenPip.takeIf { item.appKey == pipAppKey },
+                                        )
+
+                                        is HomeItem.Discord -> DiscordCard(
+                                            voice = item.voice,
+                                            enabled = enabled,
+                                            onOpen = { onOpen(item.appKey) },
+                                            onToggleMute = { onInvokeDiscord(DiscordActions.TOGGLE_MUTE) },
+                                            onToggleDeaf = { onInvokeDiscord(DiscordActions.TOGGLE_DEAF) },
+                                            onLeave = { onInvokeDiscord(DiscordActions.LEAVE_CHANNEL) },
+                                            onRetry = { onInvokeDiscord(DiscordActions.RETRY) },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -427,8 +478,8 @@ private fun HomeContent(
                 .height(DockHeight),
         ) {
             Dock(
-                appKeys = sessions.map { it.appKey },
-                appIconIds = sessions.associate { it.appKey to it.appIconId },
+                appKeys = items.map { it.appKey },
+                appIconIds = items.associate { it.appKey to it.appIconId },
                 // animateScrollToItem es suspend: se lanza en una corrutina de la pantalla.
                 onSelect = { index -> scope.launch { listState.animateScrollToItem(index) } },
                 onReorder = onReorder,

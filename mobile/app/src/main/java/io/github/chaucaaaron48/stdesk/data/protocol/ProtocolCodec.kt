@@ -65,6 +65,9 @@ object ProtocolCodec {
     /** Convierte los datos del topic "pip.window" a [PipWindow]; `null` si no encajan. */
     fun decodePipWindow(data: JsonElement): PipWindow? = decodeOrNull(PipWindow.serializer(), data)
 
+    /** Convierte los datos del topic "discord.voice" a [DiscordVoice]; `null` si no encajan. */
+    fun decodeDiscordVoice(data: JsonElement): DiscordVoice? = decodeOrNull(DiscordVoice.serializer(), data)
+
     /**
      * Convierte JSON a [T] sin lanzar excepciones.
      *

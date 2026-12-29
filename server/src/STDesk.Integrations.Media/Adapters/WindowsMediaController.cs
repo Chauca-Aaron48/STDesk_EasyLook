@@ -1,4 +1,5 @@
 using STDesk.Integrations.Media.Ports;
+using STDesk.Platform.Windows.Icons;
 using STDesk.Platform.Windows.Input;
 using Windows.Foundation;
 using Windows.Media.Control;
@@ -139,8 +140,11 @@ internal sealed class WindowsMediaController : IMediaController
         }
     }
 
-    public Task<MediaArtwork?> GetAppIconAsync(string sourceApp, CancellationToken cancellationToken) =>
-        Task.Run(() => WindowsAppIcon.ReadAsync(sourceApp, cancellationToken), cancellationToken);
+    public async Task<MediaArtwork?> GetAppIconAsync(string sourceApp, CancellationToken cancellationToken)
+    {
+        AppIcon? icon = await Task.Run(() => WindowsAppIcon.ReadAsync(sourceApp, cancellationToken), cancellationToken);
+        return icon is null ? null : new MediaArtwork(icon.Content, icon.ContentType);
+    }
 
     public async Task<bool> SendAsync(MediaCommand command, string? sourceApp, CancellationToken cancellationToken)
     {

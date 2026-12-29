@@ -53,4 +53,28 @@
   <string name="pip_ended">La ventana flotante se cerró</string>
   <string name="pip_failed">Se cortó el vídeo</string>
   <string name="pip_retry">Reintentar</string>
+
+  <!-- Discord. %1$s = nombre de una persona; %1$d = número -->
+  <string name="discord_mute">Silenciar el micrófono</string>
+  <string name="discord_unmute">Activar el micrófono</string>
+  <string name="discord_deafen">Ensordecer</string>
+  <string name="discord_undeafen">Dejar de ensordecer</string>
+  <string name="discord_leave">Salir del canal de voz</string>
+  <string name="discord_mic_volume">Volumen de tu micrófono</string>
+  <string name="discord_ping">%1$d ms</string>
+  <string name="discord_connecting">Conectando…</string>
+  <string name="discord_no_route">Sin conexión</string>
+  <string name="discord_connection">Conexión de voz: %1$s</string>
+  <string name="discord_no_channel">No estás en ningún canal de voz</string>
+  <plurals name="discord_members">
+    <item quantity="one">%1$d persona</item>
+    <item quantity="many">%1$d personas</item>
+    <item quantity="other">%1$d personas</item>
+  </plurals>
+  <string name="discord_waiting_authorization">Acepta la autorización de STDesk en Discord, en el PC</string>
+  <string name="discord_authorization_failed">No se pudo autorizar a STDesk en Discord</string>
+  <string name="discord_retry">Reintentar</string>
+  <string name="discord_user_volume">Volumen de %1$s</string>
+  <string name="discord_speaking">%1$s está hablando</string>
+  <string name="discord_you">Tú</string>
 </resources>
