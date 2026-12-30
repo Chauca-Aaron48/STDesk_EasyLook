@@ -72,7 +72,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.chaucaaaron48.stdesk.R
 import io.github.chaucaaaron48.stdesk.data.protocol.AudioSession
 import io.github.chaucaaaron48.stdesk.data.protocol.DiscordActions
@@ -81,6 +80,7 @@ import io.github.chaucaaaron48.stdesk.data.protocol.DiscordConnectionState
 import io.github.chaucaaaron48.stdesk.data.protocol.DiscordMember
 import io.github.chaucaaaron48.stdesk.data.protocol.DiscordStatus
 import io.github.chaucaaaron48.stdesk.data.protocol.DiscordVoice
+import io.github.chaucaaaron48.stdesk.ui.common.glass
 import io.github.chaucaaaron48.stdesk.ui.common.levelGestures
 import io.github.chaucaaaron48.stdesk.ui.common.rememberArtwork
 import io.github.chaucaaaron48.stdesk.ui.common.rememberLevelInput
@@ -129,7 +129,7 @@ fun DiscordCard(
             voice = voice,
             titleStyle = StDeskType.CardTitle,
             subtitleStyle = StDeskType.CardArtist,
-            modifier = Modifier.padding(start = 78.dp, top = 12.dp, end = 16.dp),
+            modifier = Modifier.padding(start = 84.dp, top = 12.dp, end = 16.dp),
         )
 
         if (voice.isConnected) {
@@ -229,7 +229,7 @@ fun DiscordDetail(
                 voice = voice,
                 titleStyle = StDeskType.DetailTitle,
                 subtitleStyle = StDeskType.DetailArtist,
-                modifier = Modifier.padding(start = 92.dp, top = 14.dp, end = 16.dp + RoundButtonSize),
+                modifier = Modifier.padding(start = 98.dp, top = 14.dp, end = 16.dp + RoundButtonSize),
             )
 
             CloseButton(
@@ -669,8 +669,8 @@ private fun MicVolumeBar(
             .fillMaxWidth()
             .height(MIC_VOLUME_HEIGHT)
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
-            .clip(RoundedCornerShape(10.dp))
-            .background(StDeskColors.Control)
+            .clip(MicVolumeShape)
+            .glass(MicVolumeShape)
             .semantics {
                 contentDescription = description
                 progressBarRangeInfo = ProgressBarRangeInfo(level.toFloat(), 0f..maxLevel.toFloat())
@@ -681,12 +681,12 @@ private fun MicVolumeBar(
             modifier = Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(fillFraction)
-                .background(StDeskColors.VolumeFill),
+                .background(StDeskColors.GlassVolumeFill),
         )
         Icon(
             imageVector = if (micOff) Icons.Rounded.MicOff else Icons.Rounded.Mic,
             contentDescription = stringResource(if (micOff) R.string.discord_unmute else R.string.discord_mute),
-            tint = Color.Black,
+            tint = StDeskColors.Text,
             modifier = Modifier
                 .padding(start = 4.dp)
                 .size(MIC_ICON_SIZE)
@@ -699,8 +699,8 @@ private fun MicVolumeBar(
         )
         Text(
             text = "$level %",
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-            color = if (fillFraction > 0.85f) Color.White else Color.Black,
+            style = MaterialTheme.typography.labelMedium,
+            color = StDeskColors.Text,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 10.dp),
@@ -730,8 +730,8 @@ private fun UserVolumeBar(member: DiscordMember, enabled: Boolean, onVolumeChang
             .fillMaxWidth()
             .height(USER_VOLUME_HEIGHT)
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
-            .clip(RoundedCornerShape(8.dp))
-            .background(StDeskColors.Control)
+            .clip(UserVolumeShape)
+            .glass(UserVolumeShape)
             .semantics {
                 contentDescription = description
                 progressBarRangeInfo = ProgressBarRangeInfo(level.toFloat(), 0f..maxLevel.toFloat())
@@ -742,7 +742,7 @@ private fun UserVolumeBar(member: DiscordMember, enabled: Boolean, onVolumeChang
             modifier = Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(fillFraction)
-                .background(StDeskColors.VolumeFill),
+                .background(StDeskColors.GlassVolumeFill),
         )
         // Marca del 100 %: justo en la mitad.
         Box(
@@ -760,8 +760,8 @@ private fun UserVolumeBar(member: DiscordMember, enabled: Boolean, onVolumeChang
         }
         Text(
             text = "$level %",
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-            color = if (fillFraction > 0.85f) Color.White else Color.Black,
+            style = MaterialTheme.typography.labelMedium,
+            color = StDeskColors.Text,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 8.dp),
@@ -781,7 +781,7 @@ private val AVATAR_COLORS = listOf(
     Color(0xFF747F8D),
 )
 
-private val CARD_LOGO_SIZE = 56.dp
+private val CARD_LOGO_SIZE = 62.dp
 private val CARD_TOGGLE_SIZE = 64.dp
 private val CARD_AVATAR_SIZE = 44.dp
 private const val MAX_CARD_AVATARS = 5
@@ -789,13 +789,17 @@ private const val MAX_CARD_AVATARS = 5
 // Mismas medidas que el detalle de las demás apps.
 private val DETAIL_WIDTH = 858.dp
 private val DETAIL_HEIGHT = 350.dp
-private val DETAIL_LOGO_SIZE = 56.dp
+private val DETAIL_LOGO_SIZE = 62.dp
 private val DETAIL_LEFT_WIDTH = 340.dp
 private val DETAIL_TOGGLE_SIZE = 80.dp
 private val DETAIL_AVATAR_SIZE = 44.dp
 private val USER_VOLUME_HEIGHT = 28.dp
 private val MIC_VOLUME_HEIGHT = 39.dp
 private val MIC_ICON_SIZE = 36.dp
+
+/** Formas de las barras de volumen (micrófono y por persona); también las usa su cristal. */
+private val MicVolumeShape = RoundedCornerShape(10.dp)
+private val UserVolumeShape = RoundedCornerShape(8.dp)
 
 /** Ping (ms) por debajo del cual la conexión es buena o regular, como los colores de Discord. */
 private const val GOOD_PING_MS = 100

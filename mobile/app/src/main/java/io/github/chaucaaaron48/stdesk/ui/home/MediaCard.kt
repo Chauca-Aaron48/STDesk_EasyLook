@@ -196,7 +196,7 @@ fun TrackInfo(session: MediaSession, titleStyle: TextStyle, artistStyle: TextSty
 }
 
 private val ARTWORK_SIZE = 140.dp
-private val LOGO_SIZE = 56.dp
+private val LOGO_SIZE = 62.dp
 
 @Preview(widthDp = 380, heightDp = 320)
 @Composable

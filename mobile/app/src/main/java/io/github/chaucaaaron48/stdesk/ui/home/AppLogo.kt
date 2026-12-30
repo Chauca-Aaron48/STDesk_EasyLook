@@ -14,15 +14,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import io.github.chaucaaaron48.stdesk.ui.common.rememberArtwork
-import io.github.chaucaaaron48.stdesk.ui.theme.Anton
 import io.github.chaucaaaron48.stdesk.ui.theme.StDeskColors
 import io.github.chaucaaaron48.stdesk.ui.theme.StDeskType
 
 /**
- * Icono circular de la aplicación instalada en Windows. Si no está disponible, el círculo muestra
- * su inicial, para que cualquier reproductor (VLC, Chrome...) tenga algo reconocible.
+ * Icono de la aplicación instalada en Windows, sin disco detrás: si el icono trae su propio
+ * fondo (como Spotify o las apps de la Microsoft Store), ese fondo se recorta en círculo; si
+ * es un logo suelto (el escudo de Brave, el de Discord), se dibuja tal cual sobre lo que
+ * haya debajo. Un logo oscuro y sin color (negro o gris, como el de Cursor) se pinta de
+ * blanco para que se vea sobre el fondo oscuro de la app.
+ *
+ * Sin icono, un círculo blanco muestra la inicial, para que cualquier reproductor (VLC,
+ * Chrome...) tenga algo reconocible.
  */
 @Composable
 fun AppLogo(appKey: String, modifier: Modifier = Modifier, appIconId: String? = null) {
@@ -31,34 +39,69 @@ fun AppLogo(appKey: String, modifier: Modifier = Modifier, appIconId: String? = 
         contentAlignment = Alignment.Center,
         modifier = modifier
             .clip(CircleShape)
-            .background(StDeskColors.Control),
+            .then(if (logo == null) Modifier.background(Color.White) else Modifier),
     ) {
         if (logo != null) {
-            // Se quita el margen transparente de cada icono. Si el icono trae su propio fondo
-            // (como las apps de la Microsoft Store), ese fondo llena el círculo. Si no, el logo
-            // se dibuja al mismo tamaño que los demás sobre el gris, sin recortarlo.
+            // Se quita el margen transparente de cada icono para que todos se vean del mismo tamaño.
             val icon = remember(logo) {
                 val trimmed = trimTransparent(logo.bitmap)
-                trimmed.asImageBitmap() to hasOwnBackground(trimmed)
+                LogoImage(trimmed.asImageBitmap(), hasOwnBackground(trimmed), isDarkMonochrome(trimmed))
             }
-            val (image, filled) = icon
             Image(
-                bitmap = image,
+                bitmap = icon.image,
                 contentDescription = displayName(appKey),
-                contentScale = if (filled) ContentScale.Crop else ContentScale.Fit,
-                modifier = if (filled) Modifier.fillMaxSize() else Modifier.fillMaxSize(ICON_FRACTION),
+                contentScale = if (icon.filled) ContentScale.Crop else ContentScale.Fit,
+                colorFilter = if (icon.darkMonochrome && !icon.filled) ColorFilter.tint(Color.White) else null,
+                modifier = if (icon.filled) Modifier.fillMaxSize() else Modifier.fillMaxSize(ICON_FRACTION),
             )
         } else {
             Text(
                 text = appKey.take(1).uppercase(),
-                style = StDeskType.DetailTitle.copy(fontFamily = Anton, color = Color.Black),
+                style = StDeskType.DetailTitle.copy(fontWeight = FontWeight.Bold, color = Color.Black),
             )
         }
     }
 }
 
-/** Parte del círculo que ocupa el icono, ya sin su margen transparente. */
-private const val ICON_FRACTION = 0.65f
+/** Icono ya preparado: la imagen recortada y cómo dibujarla. */
+private class LogoImage(val image: ImageBitmap, val filled: Boolean, val darkMonochrome: Boolean)
+
+/**
+ * Parte del recuadro que ocupa un logo sin fondo propio. Es menos que el círculo entero de
+ * los que sí lo tienen porque un logo suelto, a tamaño completo, parecería más grande.
+ */
+private const val ICON_FRACTION = 0.85f
+
+/** Por debajo de esta luminosidad media (0-1) un logo cuenta como oscuro. */
+private const val DARK_LUMINANCE = 0.3f
+
+/** Por debajo de esta saturación media (0-1) un logo cuenta como gris (sin color). */
+private const val GRAY_SATURATION = 0.2f
+
+/**
+ * true si los píxeles visibles de [icon] son, de media, oscuros y sin color (un logo negro
+ * o gris), que se perdería sobre el fondo oscuro de la app.
+ */
+internal fun isDarkMonochrome(icon: Bitmap): Boolean {
+    val pixels = IntArray(icon.width * icon.height)
+    icon.getPixels(pixels, 0, icon.width, 0, 0, icon.width, icon.height)
+    var luminance = 0f
+    var saturation = 0f
+    var count = 0
+    for (pixel in pixels) {
+        if (pixel ushr 24 < VISIBLE_ALPHA) continue
+        val r = (pixel shr 16 and 0xFF) / 255f
+        val g = (pixel shr 8 and 0xFF) / 255f
+        val b = (pixel and 0xFF) / 255f
+        val max = maxOf(r, g, b)
+        val min = minOf(r, g, b)
+        luminance += 0.2126f * r + 0.7152f * g + 0.0722f * b
+        saturation += if (max == 0f) 0f else (max - min) / max
+        count++
+    }
+    if (count == 0) return false
+    return luminance / count < DARK_LUMINANCE && saturation / count < GRAY_SATURATION
+}
 
 /** Por debajo de esta opacidad (0-255) un píxel cuenta como margen transparente. */
 private const val VISIBLE_ALPHA = 24
