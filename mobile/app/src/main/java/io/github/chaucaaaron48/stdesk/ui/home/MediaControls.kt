@@ -2,6 +2,7 @@ package io.github.chaucaaaron48.stdesk.ui.home
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -41,12 +43,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import io.github.chaucaaaron48.stdesk.R
+import io.github.chaucaaaron48.stdesk.ui.common.glass
 import io.github.chaucaaaron48.stdesk.ui.theme.StDeskColors
 import io.github.chaucaaaron48.stdesk.ui.theme.StDeskMotion
 
 /**
- * Anterior, reproducir/pausar y siguiente, con los iconos redondeados de Material.
+ * Anterior, reproducir/pausar y siguiente, con los iconos redondeados de Material, dentro
+ * de una cápsula de cristal que los agrupa (al estilo del Liquid Glass de Apple).
  * Reproducir/pausar es más grande porque es el control principal.
+ * El cristal está simulado (ver [glass]).
  */
 @Composable
 fun MediaControls(
@@ -56,25 +61,29 @@ fun MediaControls(
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    size: MediaControlsSize = MediaControlsSize.Card,
 ) {
     Row(
-        // Separación del diseño: unos 107 dp entre los centros de los botones.
-        horizontalArrangement = Arrangement.spacedBy(CONTROL_GAP),
+        horizontalArrangement = Arrangement.spacedBy(size.gap),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.alpha(if (enabled) 1f else DISABLED_ALPHA),
+        modifier = modifier
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            .clip(CircleShape)
+            .glass(CircleShape)
+            .padding(horizontal = size.capsulePadding, vertical = CAPSULE_VERTICAL_PADDING),
     ) {
-        ControlButton(stringResource(R.string.media_previous), SECONDARY_SIZE, enabled, onPrevious) {
+        ControlButton(stringResource(R.string.media_previous), size.secondary, enabled, onPrevious) {
             ControlIcon(Icons.Rounded.SkipPrevious)
         }
         ControlButton(
             description = stringResource(if (isPlaying) R.string.media_pause else R.string.media_play),
-            size = PRIMARY_SIZE,
+            size = size.primary,
             enabled = enabled,
             onClick = onPlayPause,
         ) {
             PlayPauseIcon(isPlaying)
         }
-        ControlButton(stringResource(R.string.media_next), SECONDARY_SIZE, enabled, onNext) {
+        ControlButton(stringResource(R.string.media_next), size.secondary, enabled, onNext) {
             ControlIcon(Icons.Rounded.SkipNext)
         }
     }
@@ -169,20 +178,28 @@ private fun Path.addMorphedQuad(from: List<Offset>, to: List<Offset>, fraction: 
     close()
 }
 
-/** Mensaje centrado en Anton (p. ej. "No suena nada en el PC"). */
+/** Mensaje centrado (p. ej. "No suena nada en el PC"). */
 @Composable
 fun HomeMessage(text: String, modifier: Modifier = Modifier) {
     Text(text = text, style = MaterialTheme.typography.titleLarge, color = StDeskColors.TextSecondary, modifier = modifier)
 }
 
-/** Tamaño de reproducir/pausar. */
-private val PRIMARY_SIZE = 72.dp
+/**
+ * Medidas de los controles: reproducir/pausar ([primary]), anterior y siguiente
+ * ([secondary]), el hueco entre botones ([gap]) y el margen de la cápsula a los lados
+ * ([capsulePadding]). El dibujo de cada icono ocupa la mitad central de su botón; el resto
+ * es margen que también se puede tocar.
+ */
+enum class MediaControlsSize(val primary: Dp, val secondary: Dp, val gap: Dp, val capsulePadding: Dp) {
+    /** Tarjeta del carrusel y reproductor: cápsula de 256 × 80 dp. */
+    Card(primary = 72.dp, secondary = 56.dp, gap = 20.dp, capsulePadding = 16.dp),
 
-/** Tamaño de anterior y siguiente (mínimo táctil recomendado: 48 dp). */
-private val SECONDARY_SIZE = 56.dp
+    /** Tarjeta ampliada: cápsula de 320 × 96 dp, casi el ancho de la barra de volumen (340). */
+    Large(primary = 88.dp, secondary = 68.dp, gap = 28.dp, capsulePadding = 20.dp),
+}
 
-/** Hueco entre botones para que sus centros queden a 107 dp: 107 − (72 + 56) / 2. */
-private val CONTROL_GAP = 43.dp
+/** Margen de la cápsula arriba y abajo del botón de reproducir. */
+private val CAPSULE_VERTICAL_PADDING = 4.dp
 
 private const val DISABLED_ALPHA = 0.4f
 
@@ -194,11 +211,18 @@ private const val PRESSED_SCALE = 0.85f
 private const val ICON_GRID = 24f
 private const val CORNER_RADIUS = 1f
 
+/*
+ * Triángulo de play: de x = 8.25 a 16.75, con el centro de su caja en 12.5. El centro
+ * exacto (12) lo haría parecer corrido a la izquierda, porque casi todo su peso está en el
+ * lado recto; antes estaba en 13.25 y quedaba más hueco a su izquierda que a su derecha
+ * entre los botones. Medio punto a la derecha es la corrección óptica habitual.
+ */
+
 /** Mitad izquierda del triángulo de play. */
-private val PLAY_LEFT = listOf(Offset(9f, 6.5f), Offset(13.25f, 9.25f), Offset(13.25f, 14.75f), Offset(9f, 17.5f))
+private val PLAY_LEFT = listOf(Offset(8.25f, 6.5f), Offset(12.5f, 9.25f), Offset(12.5f, 14.75f), Offset(8.25f, 17.5f))
 
 /** Mitad derecha: un triángulo, con la punta repetida para tener también 4 esquinas. */
-private val PLAY_RIGHT = listOf(Offset(13.25f, 9.25f), Offset(17.5f, 12f), Offset(17.5f, 12f), Offset(13.25f, 14.75f))
+private val PLAY_RIGHT = listOf(Offset(12.5f, 9.25f), Offset(16.75f, 12f), Offset(16.75f, 12f), Offset(12.5f, 14.75f))
 
 private val PAUSE_LEFT = listOf(Offset(7f, 6f), Offset(9f, 6f), Offset(9f, 18f), Offset(7f, 18f))
 private val PAUSE_RIGHT = listOf(Offset(15f, 6f), Offset(17f, 6f), Offset(17f, 18f), Offset(15f, 18f))

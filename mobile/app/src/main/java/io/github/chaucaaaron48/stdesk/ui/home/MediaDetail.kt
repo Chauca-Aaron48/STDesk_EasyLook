@@ -10,9 +10,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +48,7 @@ import io.github.chaucaaaron48.stdesk.R
 import io.github.chaucaaaron48.stdesk.data.protocol.AudioSession
 import io.github.chaucaaaron48.stdesk.data.protocol.MediaSession
 import io.github.chaucaaaron48.stdesk.ui.common.MAX_LEVEL
+import io.github.chaucaaaron48.stdesk.ui.common.glass
 import io.github.chaucaaaron48.stdesk.ui.common.levelGestures
 import io.github.chaucaaaron48.stdesk.ui.common.rememberArtwork
 import io.github.chaucaaaron48.stdesk.ui.common.rememberLevelInput
@@ -113,7 +112,7 @@ fun MediaDetail(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 20.dp, top = 83.dp),
+                modifier = Modifier.padding(start = 20.dp, top = ARTWORK_TOP),
             ) {
                 Artwork(artwork = artwork, size = ARTWORK_SIZE, modifier = shared.artwork)
                 TrackInfo(
@@ -146,12 +145,14 @@ fun MediaDetail(
                 CloseButton(description = stringResource(R.string.detail_close), onClick = onClose)
             }
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
+            // A la derecha, a la misma altura que la carátula: el volumen alineado con su borde
+            // inferior y los controles centrados en el espacio que queda encima, con el mismo
+            // hueco arriba (hasta el borde superior de la carátula) que abajo (hasta el volumen).
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 80.dp, end = 29.dp)
-                    .width(VOLUME_WIDTH),
+                    .padding(top = ARTWORK_TOP, end = 29.dp)
+                    .size(VOLUME_WIDTH, ARTWORK_SIZE),
             ) {
                 MediaControls(
                     isPlaying = session.isPlaying,
@@ -159,15 +160,21 @@ fun MediaDetail(
                     onPrevious = onPrevious,
                     onPlayPause = onPlayPause,
                     onNext = onNext,
+                    size = MediaControlsSize.Large,
+                    // El relleno inferior del alto de la barra centra los controles en lo que queda encima.
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(bottom = VOLUME_HEIGHT),
                 )
-                Spacer(Modifier.height(97.dp))
-                VolumeBar(
-                    appName = displayName(session.appKey),
-                    audio = audio,
-                    enabled = enabled,
-                    onLevelChange = onVolumeChange,
-                    onToggleMute = onToggleMute,
-                )
+                Box(Modifier.align(Alignment.BottomCenter)) {
+                    VolumeBar(
+                        appName = displayName(session.appKey),
+                        audio = audio,
+                        enabled = enabled,
+                        onLevelChange = onVolumeChange,
+                        onToggleMute = onToggleMute,
+                    )
+                }
             }
         }
     }
@@ -185,6 +192,7 @@ internal fun VolumeBar(
     onLevelChange: (Int) -> Unit,
     onToggleMute: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(10.dp)
     val haptics = LocalHapticFeedback.current
     val isActive = enabled && audio != null
     val levelInput = rememberLevelInput(serverLevel = audio?.level, onLevelChange = onLevelChange)
@@ -204,8 +212,9 @@ internal fun VolumeBar(
             .fillMaxWidth()
             .height(VOLUME_HEIGHT)
             .alpha(if (isActive) 1f else DISABLED_ALPHA)
-            .clip(RoundedCornerShape(10.dp))
-            .background(StDeskColors.Control)
+            .clip(shape)
+            // Pista de cristal; el relleno es blanco translúcido, como una capa más gruesa del mismo cristal.
+            .glass(shape)
             .semantics {
                 contentDescription = description
                 progressBarRangeInfo = ProgressBarRangeInfo(level / MAX_LEVEL.toFloat(), 0f..1f)
@@ -217,14 +226,14 @@ internal fun VolumeBar(
             modifier = Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(fillFraction)
-                .background(StDeskColors.VolumeFill),
+                .background(StDeskColors.GlassVolumeFill),
         )
 
         val isMuted = audio?.isMuted == true
         Icon(
             imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
             contentDescription = stringResource(if (isMuted) R.string.volume_unmute else R.string.volume_mute),
-            tint = Color.Black,
+            tint = StDeskColors.Text,
             modifier = Modifier
                 .padding(start = 4.dp)
                 .size(SPEAKER_SIZE)
@@ -241,9 +250,10 @@ internal fun VolumeBar(
 // Medidas del diseño de Figma (pantalla "detalle").
 private val DETAIL_WIDTH = 858.dp
 private val DETAIL_HEIGHT = 350.dp
+private val ARTWORK_TOP = 83.dp
 private val ARTWORK_SIZE = 209.dp
-private val LOGO_SIZE = 56.dp
-private val TEXT_WIDTH = 220.dp
+private val LOGO_SIZE = 62.dp
+private val TEXT_WIDTH = 240.dp
 private val VOLUME_WIDTH = 340.dp
 private val VOLUME_HEIGHT = 39.dp
 private val SPEAKER_SIZE = 36.dp

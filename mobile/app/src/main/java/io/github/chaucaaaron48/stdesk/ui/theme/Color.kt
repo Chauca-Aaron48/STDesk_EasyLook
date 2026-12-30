@@ -31,14 +31,27 @@ object StDeskColors {
     /** Botones de reproducción y pista de las barras. */
     val Control = Color(0xFFD9D9D9)
 
+    /**
+     * Cápsula de cristal detrás de anterior, reproducir y siguiente (ver MediaControls).
+     * Relleno: blanco al 16 % arriba y al 5 % abajo, como un cristal que recibe luz desde
+     * arriba. Borde: un brillo fuerte arriba a la izquierda (55 %), casi nada en el centro
+     * (5 %) y un reflejo suave abajo a la derecha (22 %).
+     */
+    val GlassFillTop = Color(0x29FFFFFF)
+    val GlassFillBottom = Color(0x0DFFFFFF)
+    val GlassRimLight = Color(0x8CFFFFFF)
+    val GlassRimFaint = Color(0x0DFFFFFF)
+    val GlassRimReflection = Color(0x38FFFFFF)
+
+    /** Parte rellena de la barra de volumen de cristal (blanco al 35 %). */
+    val GlassVolumeFill = Color(0x59FFFFFF)
+
     /** Fondo de los botones redondos de las esquinas (cerrar, imagen en imagen): negro al 20 %. */
     val RoundButton = Color(0x33000000)
 
     /** Fondo del botón de cerrar mientras se presiona. */
     val CloseButtonPressed = Color(0xFFE5484D)
 
-    /** Parte rellena de la barra de volumen (negro al 69 %). */
-    val VolumeFill = Color(0xB0121212)
 
     /** Superficie elevada del tema Material. */
     val Dock = Color(0x701C30B2)

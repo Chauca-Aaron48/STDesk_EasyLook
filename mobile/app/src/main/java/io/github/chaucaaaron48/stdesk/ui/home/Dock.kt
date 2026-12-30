@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -113,8 +114,8 @@ fun Dock(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxHeight()
-            .clip(DockShape)
-            .background(StDeskColors.DockSurface)
+            // Fondo con forma pero sin recortar (sin clip): los iconos sobresalen de la barra.
+            .background(StDeskColors.DockSurface, DockShape)
             .border(1.dp, StDeskColors.DockBorder, DockShape)
             .padding(horizontal = 25.dp),
     ) {
@@ -145,7 +146,8 @@ fun Dock(
                             shadowElevation = LIFTED_ELEVATION.toPx() * lift
                             shape = CircleShape
                         }
-                        .size(ICON_SIZE)
+                        // requiredSize: más alto que la barra (54 dp); sobresale por arriba y por abajo.
+                        .requiredSize(ICON_SIZE)
                         .pointerInput(appKey) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
@@ -217,7 +219,7 @@ fun DockButton(
     }
 }
 
-private val ICON_SIZE = 46.dp
+private val ICON_SIZE = 60.dp
 private val ICON_GAP = 26.dp
 
 /** Cuánto crece un logo al levantarlo para arrastrarlo. */
