@@ -19,15 +19,18 @@ internal sealed class DeviceAuthenticationMiddleware
 
     private readonly RequestDelegate _next;
     private readonly PairedDeviceStore _devices;
+    private readonly DeviceConnections _connections;
     private readonly ILogger<DeviceAuthenticationMiddleware> _logger;
 
     public DeviceAuthenticationMiddleware(
         RequestDelegate next,
         PairedDeviceStore devices,
+        DeviceConnections connections,
         ILogger<DeviceAuthenticationMiddleware> logger)
     {
         _next = next;
         _devices = devices;
+        _connections = connections;
         _logger = logger;
     }
 
@@ -54,14 +57,29 @@ internal sealed class DeviceAuthenticationMiddleware
         PairedDevice? device = token is null ? null : _devices.Authenticate(token);
         if (device is null)
         {
-            _logger.UnauthenticatedRequestRejected(RemoteAddress.Of(context), context.Request.Path);
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            context.Response.Headers.WWWAuthenticate = "Bearer";
+            Reject(context);
+            return;
+        }
+
+        // Se apunta la petición para poder cortarla si se revoca el móvil mientras sigue abierta
+        // (un WebSocket puede durar horas). Después se vuelve a comprobar el móvil: si lo han
+        // revocado entre Authenticate y Register, DeviceRevoker ya no vería esta petición.
+        using IDisposable registration = _connections.Register(device.Id, context.Abort);
+        if (!_devices.Contains(device.Id))
+        {
+            Reject(context);
             return;
         }
 
         context.Items[DeviceItemKey] = device;
         await _next(context);
+    }
+
+    private void Reject(HttpContext context)
+    {
+        _logger.UnauthenticatedRequestRejected(RemoteAddress.Of(context), context.Request.Path);
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        context.Response.Headers.WWWAuthenticate = "Bearer";
     }
 
     private static string? TokenOf(HttpRequest request)

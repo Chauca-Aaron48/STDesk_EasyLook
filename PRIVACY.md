@@ -42,6 +42,7 @@ Además, el escáner de QR del teléfono es de **Google Play Services**. Google 
 
 | Quiero… | Cómo |
 |---|---|
+| Quitar el acceso a un teléfono perdido | Mira su nombre o id con `--dispositivos` y arranca el servidor con `--olvidar-dispositivo <nombre o id>`. Los demás siguen emparejados |
 | Que ningún teléfono pueda conectarse | Arranca el servidor con `--olvidar-dispositivos`. Cada teléfono tendrá que escanear un QR nuevo |
 | Quitar el permiso de Discord | Borra `%LOCALAPPDATA%\STDesk\discord-token.bin` o revoca la app en Discord: *Ajustes de usuario → Aplicaciones autorizadas* |
 | Borrar todo lo del PC | Borra la carpeta `%LOCALAPPDATA%\STDesk`. La próxima vez se crea un certificado nuevo y hay que emparejar de nuevo |

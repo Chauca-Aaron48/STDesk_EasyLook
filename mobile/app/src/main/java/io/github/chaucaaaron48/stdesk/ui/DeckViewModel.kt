@@ -95,10 +95,19 @@ class DeckViewModel @Inject constructor(
     val pairing: StateFlow<PairingUiState> = _pairing.asStateFlow()
 
     init {
-        // Al abrir la app, reconecta sola con el PC emparejado.
-        val savedAddress = _lastAddress.value
-        if (savedAddress.isNotBlank() && repository.connectionState.value is ConnectionState.Disconnected) {
-            repository.connect(savedAddress)
+        // Al abrir la app, reconecta sola con el PC emparejado. La dirección guardada se valida
+        // otra vez: una versión anterior pudo guardar una no válida, y conectar con ella fallaría
+        // en cada arranque.
+        val saved = pairingStore.load()
+        if (saved != null) {
+            val address = DeckRepository.normalizeAddress(saved.address)
+            if (address == null) {
+                _pairing.update { it.copy(error = INVALID_SAVED_ADDRESS) }
+            } else {
+                if (address != saved.address) pairingStore.save(saved.copy(address = address))
+                _lastAddress.value = address
+                if (repository.connectionState.value is ConnectionState.Disconnected) repository.connect(address)
+            }
         }
     }
 
@@ -116,7 +125,13 @@ class DeckViewModel @Inject constructor(
             return
         }
 
-        val normalized = DeckRepository.withPort(trimmed)
+        // Se valida antes de guardar: una dirección no válida no debe quedarse para el próximo arranque.
+        val normalized = DeckRepository.normalizeAddress(trimmed)
+        if (normalized == null) {
+            _pairing.update { it.copy(error = INVALID_ADDRESS) }
+            return
+        }
+
         pairingStore.save(server.copy(address = normalized))
         _lastAddress.value = normalized
         _pairing.update { it.copy(error = null) }
@@ -158,8 +173,8 @@ class DeckViewModel @Inject constructor(
 
     /** Reconecta ya con la última dirección (p. ej. justo después de conceder el permiso de red). */
     fun reconnectNow() {
-        val savedAddress = _lastAddress.value
-        if (savedAddress.isNotBlank()) repository.connect(savedAddress)
+        val address = DeckRepository.normalizeAddress(_lastAddress.value) ?: return
+        repository.connect(address)
     }
 
     fun disconnect() = repository.disconnect()
@@ -183,5 +198,12 @@ class DeckViewModel @Inject constructor(
         val order = visibleOrder + _appOrder.value.filter { it !in visibleOrder }
         appOrderStore.save(order)
         _appOrder.value = order
+    }
+
+    private companion object {
+        const val INVALID_ADDRESS =
+            "Dirección no válida. Escribe solo la IP del PC, p. ej. 192.168.1.20 o 192.168.1.20:8765."
+        const val INVALID_SAVED_ADDRESS =
+            "La dirección guardada del PC no es válida. Escribe su IP, p. ej. 192.168.1.20."
     }
 }

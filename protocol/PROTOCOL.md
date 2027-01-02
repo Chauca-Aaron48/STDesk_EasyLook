@@ -63,6 +63,7 @@ El móvil cambia el código por un token propio. Es la única ruta, aparte del d
 - El PC guarda solo el hash SHA-256 de cada token, en `%LOCALAPPDATA%\STDesk\devices.bin` (cifrado con DPAPI).
 - `/ws`, `/video/{id}` y `/assets/{id}` responden `401` si falta la cabecera o el token no es de ningún móvil emparejado. La conexión no llega a abrirse.
 - Arrancar el servidor con `--olvidar-dispositivos` borra todos los emparejamientos: los móviles recibirán `401` y tendrán que escanear un QR nuevo.
+- `--olvidar-dispositivo <nombre o id>` borra solo ese móvil. Al revocar un móvil, el PC también corta sus conexiones abiertas (`/ws`, vídeo, descargas): la app reintenta, recibe `401` y pide escanear el QR. Los demás móviles no notan nada.
 
 ## Identificadores
 

@@ -42,8 +42,7 @@ class OkHttpPairingClient @Inject constructor(
 
     override suspend fun pair(invite: PairingInvite, deviceName: String): PairedServer =
         withContext(Dispatchers.IO) {
-            // Cliente propio para emparejar: la huella es la del QR, no la del PC guardado.
-            val pairingClient = PinnedTrustManager.pin(client.newBuilder()) { invite.fingerprint }.build()
+            val pairingClient = pairingHttpClient(client, invite.fingerprint)
             val body = json.encodeToString(PairRequest.serializer(), PairRequest(invite.code, deviceName))
                 .toRequestBody(JSON_MEDIA_TYPE)
 
@@ -83,10 +82,23 @@ class OkHttpPairingClient @Inject constructor(
             throw PairingException("No se encontró el PC. Comprueba que el servidor está abierto y en la misma Wi-Fi.")
         }
 
-    private companion object {
-        const val PAIR_PATH = "/pair"
-        const val HTTP_FORBIDDEN = 403
-        val JSON_MEDIA_TYPE = "application/json".toMediaType()
+    companion object {
+        /**
+         * Cliente propio para emparejar: la huella es la del QR, no la del PC guardado, y sin
+         * interceptores. El cliente general lleva [AuthInterceptor], y si el QR nuevo apunta a la
+         * misma IP y puerto que el PC guardado, enviaría el token anterior a otro equipo.
+         */
+        internal fun pairingHttpClient(base: OkHttpClient, fingerprint: String): OkHttpClient {
+            val builder = base.newBuilder().apply {
+                interceptors().clear()
+                networkInterceptors().clear()
+            }
+            return PinnedTrustManager.pin(builder) { fingerprint }.build()
+        }
+
+        private const val PAIR_PATH = "/pair"
+        private const val HTTP_FORBIDDEN = 403
+        private val JSON_MEDIA_TYPE = "application/json".toMediaType()
     }
 }
 

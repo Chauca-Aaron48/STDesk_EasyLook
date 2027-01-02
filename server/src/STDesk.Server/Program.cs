@@ -30,8 +30,14 @@ using STDesk.Server.WebSockets;
 // por defecto una codificación antigua que los mostraría como "?".
 Console.OutputEncoding = Encoding.UTF8;
 
-// --emparejar y --olvidar-dispositivos son de STDesk: se quitan antes de dárselos a ASP.NET Core.
+// --emparejar, --dispositivos, --olvidar-dispositivo(s) son de STDesk: se quitan antes de
+// dárselos a ASP.NET Core.
 StartupArguments startup = StartupArguments.Parse(args);
+if (startup.Error is not null)
+{
+    Console.Error.WriteLine(startup.Error);
+    return 2;
+}
 
 var builder = WebApplication.CreateBuilder(startup.Remaining);
 
@@ -51,13 +57,31 @@ builder.Services.AddSingleton(serverOptions);
 // DPAPI en %LOCALAPPDATA%\STDesk. El certificado se crea la primera vez y no cambia.
 X509Certificate2 certificate = new CertificateStore(CertificateStore.DefaultPath).LoadOrCreate();
 var pairedDevices = new PairedDeviceStore(PairedDeviceStore.DefaultPath, TimeProvider.System);
+var deviceConnections = new DeviceConnections();
+var deviceRevoker = new DeviceRevoker(pairedDevices, deviceConnections);
+
+// --dispositivos: solo muestra la lista; el servidor no arranca.
+if (startup.ListDevices)
+{
+    DeviceCommands.PrintList(pairedDevices.List(), Console.Out);
+    return 0;
+}
+
 if (startup.ForgetDevices)
 {
-    pairedDevices.Clear();
+    deviceRevoker.RevokeAll();
+}
+else if (startup.ForgetDevice is not null
+    && !DeviceCommands.ForgetOne(pairedDevices, deviceRevoker, startup.ForgetDevice, Console.Out))
+{
+    // No se encontró o es ambiguo: mejor no arrancar, para que el aviso no pase desapercibido.
+    return 1;
 }
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(pairedDevices);
+builder.Services.AddSingleton(deviceConnections);
+builder.Services.AddSingleton(deviceRevoker);
 builder.Services.AddSingleton<PairingSession>();
 builder.Services.AddSingleton<PairingEndpoint>();
 builder.Services.AddSingleton(new PairingOptions(
@@ -122,6 +146,8 @@ app.MapGet("/", () => "STDesk server is running.");
 
 // Imágenes publicadas por las integraciones (p. ej. carátulas). El id depende del contenido,
 // así que una URL siempre devuelve la misma imagen: el teléfono puede guardarla en caché.
+// "private": solo la caché del propio móvil; un proxy o caché compartida no debe guardar
+// imágenes que exigen token.
 app.MapGet("/assets/{id}", (string id, MemoryAssetStore store, HttpContext context) =>
 {
     if (!store.TryGet(id, out Asset? asset) || asset is null)
@@ -129,7 +155,7 @@ app.MapGet("/assets/{id}", (string id, MemoryAssetStore store, HttpContext conte
         return Results.NotFound();
     }
 
-    context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+    context.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
     return Results.Bytes(asset.Content, asset.ContentType);
 });
 
@@ -155,3 +181,4 @@ app.Lifetime.ApplicationStarted.Register(() =>
 });
 
 app.Run();
+return 0;

@@ -131,7 +131,7 @@ private fun ConnectScreenPairedPreview() {
             isPaired = true,
             isPairing = false,
             initialAddress = "192.168.1.20:8765",
-            error = "El PC no reconoce este móvil. Vuelve a escanear el QR.",
+            error = "El PC ya no reconoce este móvil: puede que le hayan quitado el acceso. Vuelve a escanear el QR.",
             onScanQr = {},
             onPasteLink = null,
             onConnect = {},

@@ -66,6 +66,46 @@ public sealed class PairedDeviceStoreTests : IDisposable
     }
 
     [Fact]
+    public void Remove_ForgetsOnlyThatDevice_AlsoAfterARestart()
+    {
+        PairedDeviceStore store = NewStore();
+        (PairedDevice pixel, string pixelToken) = store.Add("Pixel 8");
+        (PairedDevice tablet, string tabletToken) = store.Add("Tablet");
+
+        Assert.True(store.Remove(pixel.Id));
+
+        Assert.Null(store.Authenticate(pixelToken));
+        Assert.Equal(tablet, store.Authenticate(tabletToken));
+        Assert.False(store.Contains(pixel.Id));
+        Assert.True(store.Contains(tablet.Id));
+
+        PairedDeviceStore reloaded = NewStore();
+        Assert.Null(reloaded.Authenticate(pixelToken));
+        Assert.Equal("Tablet", reloaded.Authenticate(tabletToken)?.Name);
+    }
+
+    [Fact]
+    public void Remove_UnknownDevice_ReturnsFalseAndKeepsTheRest()
+    {
+        PairedDeviceStore store = NewStore();
+        store.Add("Pixel 8");
+
+        Assert.False(store.Remove("no-existe"));
+        Assert.Equal(1, store.Count);
+    }
+
+    [Fact]
+    public void List_ReturnsTheDevicesFromOldestToNewest()
+    {
+        PairedDeviceStore store = NewStore();
+        store.Add("Pixel 8");
+        _time.Advance(TimeSpan.FromDays(1));
+        store.Add("Tablet");
+
+        Assert.Equal(["Pixel 8", "Tablet"], store.List().Select(device => device.Name));
+    }
+
+    [Fact]
     public void Load_CorruptFile_StartsEmpty()
     {
         Directory.CreateDirectory(_directory.Path);

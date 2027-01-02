@@ -186,7 +186,7 @@ class OkHttpDeckConnection @Inject constructor(
 
         fun fatalErrorOf(error: Throwable, response: Response?): String? = when {
             response?.code == HTTP_UNAUTHORIZED ->
-                "El PC no reconoce este móvil. Vuelve a escanear el QR."
+                "El PC ya no reconoce este móvil: puede que le hayan quitado el acceso. Vuelve a escanear el QR."
             error.hasCause<FingerprintMismatchException>() ->
                 "El certificado del PC no coincide con el emparejado. Vuelve a escanear el QR."
             else -> null
