@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!--
+    Botón "Pegar enlace" en la pantalla de conexión: empareja con el enlace stdesk:// copiado
+    de la consola del PC. Pensado para el emulador, que no puede escanear el QR; solo se
+    activa en la versión debug (src/debug/res/values/bools.xml).
+  -->
+  <bool name="show_paste_link">false</bool>
+</resources>

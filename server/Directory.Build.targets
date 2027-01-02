@@ -1,0 +1,18 @@
+<!--
+  Reglas comunes que se aplican al FINAL de cada proyecto de server/ (Directory.Build.props va al
+  principio). Aquí va lo que necesita ver las referencias ya añadidas por los paquetes.
+-->
+<Project>
+
+  <!--
+    El paquete de WebView2 (ventana de emparejamiento) añade siempre su versión para WPF, que choca
+    con la de Windows Forms (aviso MSB3277 por WindowsBase). Solo se usa la de Windows Forms: se
+    quita la otra, también en los proyectos de tests, que heredan el paquete del servidor.
+  -->
+  <Target Name="RemoveWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+
+</Project>

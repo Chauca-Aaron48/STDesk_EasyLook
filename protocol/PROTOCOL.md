@@ -7,13 +7,62 @@ Cualquier cambio en los mensajes se documenta aquí **antes** de implementarlo e
 
 | | |
 |---|---|
-| Transporte | WebSocket, mensajes de texto UTF-8 con JSON |
-| URL | `ws://<IP_DEL_PC>:8765/ws` |
-| Por USB | `adb reverse tcp:8765 tcp:8765` → `ws://localhost:8765/ws` |
+| Transporte | WebSocket cifrado (TLS), mensajes de texto UTF-8 con JSON |
+| URL | `wss://<IP_DEL_PC>:8765/ws` |
+| Autenticación | Cabecera `Authorization: Bearer <token>` en todas las peticiones (ver [Emparejamiento](#emparejamiento)) |
+| Por USB | `adb reverse tcp:8765 tcp:8765` → `wss://localhost:8765/ws` (escribiendo `localhost` como IP del PC, ya emparejado) |
 | Tamaño máximo | 64 KB por mensaje entrante (si se supera, el servidor cierra con código 1009) |
 | Keep-alive | El servidor envía un ping WebSocket cada 15 s |
 
 Todos los mensajes son objetos JSON con un campo `type` que indica su tipo. Los nombres de los campos van en **camelCase**. Los campos `null` se omiten.
+
+## Emparejamiento
+
+El servidor solo atiende a móviles emparejados. Todo va cifrado con un certificado propio del PC, que no firma ninguna autoridad: el móvil lo reconoce por su **huella**, que recibe en el QR.
+
+### Certificado
+
+- El PC lo crea la primera vez (ECDSA P-256, válido 10 años) y lo guarda cifrado con DPAPI en `%LOCALAPPDATA%\STDesk\certificate.bin`. No cambia entre arranques.
+- **Huella**: SHA-256 del certificado completo en DER, en Base64 URL sin relleno (43 caracteres).
+- El móvil solo acepta el certificado con esa huella y no comprueba el nombre ni la IP del servidor, porque la IP del PC puede cambiar.
+
+### QR
+
+Si no hay ningún móvil emparejado (o el servidor arrancó con `--emparejar`), el PC abre una ventana con un QR de este enlace y el enlace en texto para copiarlo (si no puede abrirla, los muestra en la consola):
+
+```
+stdesk://pair?v=1&h=192.168.1.20,10.0.0.5&p=8765&c=<código>&fp=<huella>
+```
+
+| Parámetro | Significado |
+|---|---|
+| `v` | Versión del formato del enlace: `1` |
+| `h` | IPs del PC en la red local, separadas por comas; el móvil las prueba en orden |
+| `p` | Puerto del servidor |
+| `c` | Código de un solo uso: 16 bytes aleatorios en Base64 URL. Caduca a los 5 minutos y deja de valer en cuanto se usa. Al caducar, la consola muestra otro QR |
+| `fp` | Huella del certificado |
+
+### `POST /pair`
+
+El móvil cambia el código por un token propio. Es la única ruta, aparte del diagnóstico `GET /`, que no pide token.
+
+```json
+{ "code": "9YRpCmwoBllxnTVbcFSgfA", "deviceName": "POCO F5 Pro" }
+```
+
+| Respuesta | Cuándo |
+|---|---|
+| `200` `{ "deviceId": "…", "token": "…" }` | Código correcto. El token (32 bytes aleatorios en Base64 URL) es el que el móvil envía desde entonces en `Authorization: Bearer <token>` |
+| `400` `{ "error": "…" }` | Falta el código |
+| `403` `{ "error": "…" }` | Código incorrecto, caducado o ya usado, o el PC no está en modo de emparejamiento |
+
+`deviceName` es opcional: el PC lo muestra en la consola y en sus logs. Se quitan los caracteres de control y se recorta a 64 caracteres.
+
+### Token
+
+- El PC guarda solo el hash SHA-256 de cada token, en `%LOCALAPPDATA%\STDesk\devices.bin` (cifrado con DPAPI).
+- `/ws`, `/video/{id}` y `/assets/{id}` responden `401` si falta la cabecera o el token no es de ningún móvil emparejado. La conexión no llega a abrirse.
+- Arrancar el servidor con `--olvidar-dispositivos` borra todos los emparejamientos: los móviles recibirán `401` y tendrán que escanear un QR nuevo.
 
 ## Identificadores
 
@@ -142,10 +191,11 @@ Solo se envía cuando el valor cambia.
 
 ### Carátulas: `GET /assets/{id}`
 
-Las imágenes no viajan por el WebSocket: se reenviarían enteras con cada cambio de estado (por ejemplo, al pausar). El estado solo lleva su id, y el teléfono descarga la imagen por HTTP del mismo puerto:
+Las imágenes no viajan por el WebSocket: se reenviarían enteras con cada cambio de estado (por ejemplo, al pausar). El estado solo lleva su id, y el teléfono descarga la imagen por HTTPS del mismo puerto, con el mismo token:
 
 ```
-GET http://192.168.1.20:8765/assets/3f9a1c0be27d4e81
+GET https://192.168.1.20:8765/assets/3f9a1c0be27d4e81
+Authorization: Bearer <token>
 ```
 
 La respuesta trae la imagen con su `Content-Type` (normalmente `image/png` o `image/jpeg`), o `404` si ya no existe. El id se calcula a partir del contenido: la misma imagen siempre tiene la misma URL, así que el teléfono puede guardarla en caché sin límite de tiempo. El servidor solo conserva las últimas 64 imágenes.
@@ -155,8 +205,10 @@ La respuesta trae la imagen con su `Content-Type` (normalmente `image/png` o `im
 Algunas integraciones emiten vídeo, por ejemplo la ventana flotante (imagen en imagen) del navegador. El vídeo va por un WebSocket aparte del principal, en el mismo puerto, para no retrasar los mensajes de estado:
 
 ```
-ws://192.168.1.20:8765/video/pip
+wss://192.168.1.20:8765/video/pip
 ```
+
+Como el resto, necesita la cabecera `Authorization: Bearer <token>`.
 
 - Cada mensaje binario que envía el PC es un fotograma completo en JPEG. Si el teléfono va lento, el PC descarta los fotogramas intermedios y envía el más reciente.
 - El teléfono no envía nada por este WebSocket, solo lo cierra al dejar de ver el vídeo.
@@ -291,3 +343,4 @@ La app debe ignorar los mensajes de un `type` que no conoce y los campos que no 
 | 1 (compatible) | Carátulas: campo `artworkId` en `media.sessions` y ruta HTTP `GET /assets/{id}`. |
 | 1 (compatible) | Imagen en imagen: topic `pip.window` y vídeo en directo por `/video/{id}`. |
 | 1 (compatible) | Discord: topic `discord.voice` y acciones `discord.toggleMute`, `discord.toggleDeaf`, `discord.setUserVolume`, `discord.setInputVolume`, `discord.leaveChannel` y `discord.retry`. |
+| 1 (transporte) | Emparejamiento: conexión cifrada (`wss://`, `https://`) con certificado propio, `POST /pair` y token obligatorio en `/ws`, `/video/{id}` y `/assets/{id}`. Los mensajes no cambian, pero las apps anteriores ya no pueden conectarse: no usan TLS ni envían token. |

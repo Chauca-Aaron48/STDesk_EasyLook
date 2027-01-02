@@ -17,7 +17,7 @@ internal static partial class ServerLog
     [LoggerMessage(EventId = 1, Level = LogLevel.Information, Message = "STDesk server listening on port {Port}")]
     public static partial void ServerListening(this ILogger logger, int port);
 
-    [LoggerMessage(EventId = 2, Level = LogLevel.Information, Message = "Connect your phone to ws://{Address}:{Port}{Path}")]
+    [LoggerMessage(EventId = 2, Level = LogLevel.Information, Message = "Server address: wss://{Address}:{Port}{Path}")]
     public static partial void ConnectionHint(this ILogger logger, IPAddress address, int port, string path);
 
     // ── Integraciones ────────────────────────────────────────────────────────
@@ -53,4 +53,35 @@ internal static partial class ServerLog
 
     [LoggerMessage(EventId = 401, Level = LogLevel.Information, Message = "{RemoteAddress} closed video {SourceId}")]
     public static partial void VideoClientDisconnected(this ILogger logger, string remoteAddress, string sourceId);
+
+    // ── Seguridad y emparejamiento ───────────────────────────────────────────
+    [LoggerMessage(EventId = 500, Level = LogLevel.Information, Message = "{Count} paired device(s). Run with {PairFlag} to pair another phone")]
+    public static partial void PairedDevicesSummary(this ILogger logger, int count, string pairFlag);
+
+    [LoggerMessage(EventId = 501, Level = LogLevel.Information, Message = "Pairing mode: scan the QR code with the STDesk app (it expires in {Minutes} min)")]
+    public static partial void PairingStarted(this ILogger logger, int minutes);
+
+    [LoggerMessage(EventId = 502, Level = LogLevel.Information, Message = "Pairing code expired; showing a new one")]
+    public static partial void PairingCodeExpired(this ILogger logger);
+
+    [LoggerMessage(EventId = 503, Level = LogLevel.Information, Message = "Paired device {DeviceName} from {RemoteAddress}")]
+    public static partial void DevicePaired(this ILogger logger, string deviceName, string remoteAddress);
+
+    [LoggerMessage(EventId = 504, Level = LogLevel.Warning, Message = "Rejected pairing attempt from {RemoteAddress}: invalid or expired code")]
+    public static partial void PairingRejected(this ILogger logger, string remoteAddress);
+
+    [LoggerMessage(EventId = 505, Level = LogLevel.Warning, Message = "Rejected unauthenticated request from {RemoteAddress} to {Path}")]
+    public static partial void UnauthenticatedRequestRejected(this ILogger logger, string remoteAddress, string path);
+
+    [LoggerMessage(EventId = 506, Level = LogLevel.Information, Message = "Forgot all paired devices")]
+    public static partial void PairedDevicesForgotten(this ILogger logger);
+
+    [LoggerMessage(EventId = 507, Level = LogLevel.Information, Message = "Pairing window open: scan the QR code with the STDesk app (it expires in {Minutes} min)")]
+    public static partial void PairingWindowShown(this ILogger logger, int minutes);
+
+    [LoggerMessage(EventId = 508, Level = LogLevel.Information, Message = "Pairing window closed; run with {PairFlag} to pair a phone later")]
+    public static partial void PairingWindowClosed(this ILogger logger, string pairFlag);
+
+    [LoggerMessage(EventId = 509, Level = LogLevel.Warning, Message = "Could not open the pairing window ({Reason}); showing the QR code in the console")]
+    public static partial void PairingWindowUnavailable(this ILogger logger, string reason);
 }

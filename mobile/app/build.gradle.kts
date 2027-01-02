@@ -60,6 +60,9 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
 
+    // Emparejamiento: leer el QR del PC
+    implementation(libs.play.services.code.scanner)
+
     // Inyección de dependencias: hilt-android en ejecución; hilt-compiler solo
     // en compilación (ksp), genera el código que conecta las dependencias.
     implementation(libs.hilt.android)

@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.WebSockets;
 using System.Text.Json;
 using STDesk.Core.Integrations;
@@ -7,6 +6,7 @@ using STDesk.Server.Configuration;
 using STDesk.Server.Connections;
 using STDesk.Server.Logging;
 using STDesk.Server.Protocol;
+using STDesk.Server.Security;
 using STDesk.Server.State;
 
 namespace STDesk.Server.WebSockets;
@@ -60,7 +60,7 @@ internal sealed class WebSocketEndpoint
         CancellationToken cancellationToken = context.RequestAborted;
 
         using WebSocket socket = await context.WebSockets.AcceptWebSocketAsync();
-        var connection = new ClientConnection(socket, FormatAddress(context.Connection.RemoteIpAddress));
+        var connection = new ClientConnection(socket, DescribeClient(context));
         connection.StartSending(cancellationToken);
 
         connection.Send(_helloMessage);
@@ -152,23 +152,17 @@ internal sealed class WebSocketEndpoint
         connection.Send(new ResultMessage(invoke.RequestId, result.Succeeded, result.Error));
     }
 
+    /// <summary>"192.168.1.20 (Pixel 8)": la IP y el nombre del móvil emparejado, para el log.</summary>
+    private static string DescribeClient(HttpContext context)
+    {
+        string address = RemoteAddress.Of(context);
+        PairedDevice? device = DeviceAuthenticationMiddleware.DeviceOf(context);
+        return device is null ? address : $"{address} ({device.Name})";
+    }
+
     private static IntegrationInfo DescribeIntegration(IIntegration integration) => new(
         integration.Id,
         integration.DisplayName,
         [.. integration.Actions.Select(action =>
             new ActionInfo(ActionDispatcher.BuildActionId(integration, action), action.Description))]);
-
-    /// <summary>
-    /// El servidor escucha en IPv4 e IPv6 a la vez, así que las IPv4 llegan "disfrazadas" de IPv6
-    /// (::ffff:192.168.1.5). Se convierten a su forma normal para que el log sea legible.
-    /// </summary>
-    private static string FormatAddress(IPAddress? address)
-    {
-        if (address is null)
-        {
-            return "unknown";
-        }
-
-        return address.IsIPv4MappedToIPv6 ? address.MapToIPv4().ToString() : address.ToString();
-    }
 }

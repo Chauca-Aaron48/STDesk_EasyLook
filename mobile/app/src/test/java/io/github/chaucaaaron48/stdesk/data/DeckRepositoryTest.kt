@@ -94,13 +94,19 @@ class DeckRepositoryTest {
     fun `connect convierte la IP en la URL completa`() = runRepositoryTest { repository ->
         repository.connect(" 192.168.1.20 ")
 
-        assertEquals(listOf("ws://192.168.1.20:8765/ws"), connection.connectedUrls)
+        assertEquals(listOf("wss://192.168.1.20:8765/ws"), connection.connectedUrls)
     }
 
     @Test
     fun `buildUrl respeta un puerto o una URL completa`() {
-        assertEquals("ws://10.0.2.2:9000/ws", DeckRepository.buildUrl("10.0.2.2:9000"))
-        assertEquals("ws://pc.local:8765/ws", DeckRepository.buildUrl("ws://pc.local:8765/ws"))
+        assertEquals("wss://10.0.2.2:9000/ws", DeckRepository.buildUrl("10.0.2.2:9000"))
+        assertEquals("wss://pc.local:8765/ws", DeckRepository.buildUrl("wss://pc.local:8765/ws"))
+    }
+
+    @Test
+    fun `withPort anade el puerto por defecto solo si falta`() {
+        assertEquals("192.168.1.20:8765", DeckRepository.withPort(" 192.168.1.20 "))
+        assertEquals("192.168.1.20:9000", DeckRepository.withPort("192.168.1.20:9000"))
     }
 
     @Test
@@ -114,6 +120,6 @@ class DeckRepositoryTest {
     fun `connect guarda la direccion HTTP para descargar las caratulas`() = runRepositoryTest { repository ->
         repository.connect("10.0.2.2")
 
-        assertEquals("http://10.0.2.2:8765", repository.deck.value.httpBaseUrl)
+        assertEquals("https://10.0.2.2:8765", repository.deck.value.httpBaseUrl)
     }
 }

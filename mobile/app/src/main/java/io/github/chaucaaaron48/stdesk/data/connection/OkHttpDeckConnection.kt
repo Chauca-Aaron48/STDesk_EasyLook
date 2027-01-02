@@ -1,5 +1,7 @@
 package io.github.chaucaaaron48.stdesk.data.connection
 
+import io.github.chaucaaaron48.stdesk.data.pairing.FingerprintMismatchException
+import io.github.chaucaaaron48.stdesk.data.pairing.hasCause
 import io.github.chaucaaaron48.stdesk.data.protocol.ClientMessage
 import io.github.chaucaaaron48.stdesk.data.protocol.ProtocolCodec
 import io.github.chaucaaaron48.stdesk.data.protocol.ServerMessage
@@ -99,6 +101,13 @@ class OkHttpDeckConnection @Inject constructor(
             val outcome = openAndAwaitClose(url, request)
             openSocket = null
 
+            // Reintentar no arreglaría esto (el PC olvidó este móvil o no es el PC emparejado):
+            // se para y la pantalla de conexión explica qué hacer.
+            if (outcome.fatalError != null) {
+                _state.value = ConnectionState.Disconnected(error = outcome.fatalError)
+                return
+            }
+
             // Si llegó a conectarse, la siguiente espera vuelve a ser la mínima.
             if (outcome.wasConnected) attempt = 1
 
@@ -109,8 +118,11 @@ class OkHttpDeckConnection @Inject constructor(
         }
     }
 
-    /** Resultado de una conexión, cuando ya se ha cerrado. */
-    private data class SocketOutcome(val wasConnected: Boolean, val reason: String?)
+    /**
+     * Resultado de una conexión, cuando ya se ha cerrado.
+     * [fatalError]: motivo para dejar de reintentar; null si merece la pena volver a probar.
+     */
+    private data class SocketOutcome(val wasConnected: Boolean, val reason: String?, val fatalError: String? = null)
 
     /**
      * Abre un socket y suspende (sin bloquear el hilo) hasta que se cierra o falla.
@@ -151,7 +163,9 @@ class OkHttpDeckConnection @Inject constructor(
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     if (continuation.isActive) {
-                        continuation.resume(SocketOutcome(wasConnected, t.message ?: t.javaClass.simpleName))
+                        continuation.resume(
+                            SocketOutcome(wasConnected, t.message ?: t.javaClass.simpleName, fatalErrorOf(t, response)),
+                        )
                     }
                 }
             }
@@ -167,5 +181,15 @@ class OkHttpDeckConnection @Inject constructor(
     private companion object {
         /** Código WebSocket de cierre normal (RFC 6455). */
         const val NORMAL_CLOSURE = 1000
+
+        const val HTTP_UNAUTHORIZED = 401
+
+        fun fatalErrorOf(error: Throwable, response: Response?): String? = when {
+            response?.code == HTTP_UNAUTHORIZED ->
+                "El PC no reconoce este móvil. Vuelve a escanear el QR."
+            error.hasCause<FingerprintMismatchException>() ->
+                "El certificado del PC no coincide con el emparejado. Vuelve a escanear el QR."
+            else -> null
+        }
     }
 }

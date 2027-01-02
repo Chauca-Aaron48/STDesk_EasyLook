@@ -7,7 +7,11 @@ import io.github.chaucaaaron48.stdesk.data.DeckRepository
 import io.github.chaucaaaron48.stdesk.data.DeckState
 import io.github.chaucaaaron48.stdesk.data.connection.ConnectionState
 import io.github.chaucaaaron48.stdesk.data.artwork.ArtworkLoader
-import io.github.chaucaaaron48.stdesk.data.settings.AddressStore
+import io.github.chaucaaaron48.stdesk.data.pairing.DeviceNameProvider
+import io.github.chaucaaaron48.stdesk.data.pairing.PairingClient
+import io.github.chaucaaaron48.stdesk.data.pairing.PairingException
+import io.github.chaucaaaron48.stdesk.data.pairing.PairingInvite
+import io.github.chaucaaaron48.stdesk.data.pairing.PairingStore
 import io.github.chaucaaaron48.stdesk.data.settings.AppOrderStore
 import io.github.chaucaaaron48.stdesk.data.video.VideoStreamClient
 import javax.inject.Inject
@@ -17,6 +21,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 
 /** Todo lo que necesitan dibujar las pantallas, en un único objeto inmutable. */
@@ -30,18 +36,33 @@ data class DeckUiState(
 }
 
 /**
+ * Emparejamiento con el PC, para la pantalla de conexión.
+ *
+ * @property isPaired el móvil ya tiene el token de un PC: basta con conectar.
+ * @property isPairing se está hablando con el PC para emparejar (botón ocupado).
+ * @property error por qué falló el último intento de emparejar, si falló.
+ */
+data class PairingUiState(
+    val isPaired: Boolean = false,
+    val isPairing: Boolean = false,
+    val error: String? = null,
+)
+
+/**
  * ViewModel (patrón MVVM): prepara el estado para la UI y recibe sus eventos.
  *
  * Las pantallas (Composables) solo dibujan [uiState] y llaman a métodos como
  * [connect] o [invoke]; no saben nada de sockets ni de JSON. A cambio, el ViewModel
  * no sabe nada de botones ni colores. Además, sobrevive a la rotación de pantalla.
  *
- * @HiltViewModel: Hilt lo crea inyectando el repositorio y el AddressStore.
+ * @HiltViewModel: Hilt lo crea inyectando el repositorio, el emparejamiento y las preferencias.
  */
 @HiltViewModel
 class DeckViewModel @Inject constructor(
     private val repository: DeckRepository,
-    private val addressStore: AddressStore,
+    private val pairingStore: PairingStore,
+    private val pairingClient: PairingClient,
+    private val deviceNameProvider: DeviceNameProvider,
     private val appOrderStore: AppOrderStore,
     /** Descarga las carátulas; la UI lo usa directamente porque cada tarjeta pide la suya. */
     val artworkLoader: ArtworkLoader,
@@ -65,26 +86,74 @@ class DeckViewModel @Inject constructor(
             initialValue = DeckUiState(repository.connectionState.value, repository.deck.value),
         )
 
-    private val _lastAddress = MutableStateFlow(addressStore.load())
+    private val _lastAddress = MutableStateFlow(pairingStore.load()?.address.orEmpty())
 
-    /** Última dirección usada, para rellenar el campo de la pantalla de conexión. */
+    /** Dirección del PC emparejado ("IP:puerto"), para rellenar el campo de la pantalla de conexión. */
     val lastAddress: StateFlow<String> = _lastAddress.asStateFlow()
 
+    private val _pairing = MutableStateFlow(PairingUiState(isPaired = pairingStore.load() != null))
+    val pairing: StateFlow<PairingUiState> = _pairing.asStateFlow()
+
     init {
-        // Al abrir la app, reconecta sola con el último PC usado.
+        // Al abrir la app, reconecta sola con el PC emparejado.
         val savedAddress = _lastAddress.value
         if (savedAddress.isNotBlank() && repository.connectionState.value is ConnectionState.Disconnected) {
             repository.connect(savedAddress)
         }
     }
 
+    /**
+     * Conecta con el PC emparejado en otra dirección (p. ej. porque el router le dio otra IP).
+     * La huella y el token no cambian, así que sigue siendo el mismo PC.
+     */
     fun connect(address: String) {
         val trimmed = address.trim()
         if (trimmed.isEmpty()) return
 
-        addressStore.save(trimmed)
-        _lastAddress.value = trimmed
-        repository.connect(trimmed)
+        val server = pairingStore.load()
+        if (server == null) {
+            _pairing.update { it.copy(error = "Primero escanea el QR que muestra el PC.") }
+            return
+        }
+
+        val normalized = DeckRepository.withPort(trimmed)
+        pairingStore.save(server.copy(address = normalized))
+        _lastAddress.value = normalized
+        _pairing.update { it.copy(error = null) }
+        repository.connect(normalized)
+    }
+
+    /**
+     * Empareja con el PC del enlace del QR (escaneado o pegado) y conecta. Sustituye al
+     * emparejamiento anterior, si lo había.
+     */
+    fun pair(link: String) {
+        if (_pairing.value.isPairing) return
+
+        val invite = PairingInvite.parse(link)
+        if (invite == null) {
+            _pairing.update { it.copy(error = "Ese QR no es de STDesk. Escanea el que muestra la consola del PC.") }
+            return
+        }
+
+        repository.disconnect()
+        _pairing.update { it.copy(isPairing = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val server = pairingClient.pair(invite, deviceNameProvider.name())
+                pairingStore.save(server)
+                _lastAddress.value = server.address
+                _pairing.value = PairingUiState(isPaired = true)
+                repository.connect(server.address)
+            } catch (exception: PairingException) {
+                _pairing.update { it.copy(isPairing = false, error = exception.message) }
+            }
+        }
+    }
+
+    /** Un error de la UI al emparejar (el escáner no abrió, el portapapeles estaba vacío...). */
+    fun showPairingError(message: String) {
+        _pairing.update { it.copy(error = message) }
     }
 
     /** Reconecta ya con la última dirección (p. ej. justo después de conceder el permiso de red). */

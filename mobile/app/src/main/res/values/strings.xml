@@ -14,9 +14,13 @@
 
   <!-- Pantalla de conexión -->
   <string name="connect_title">Conecta con tu PC</string>
-  <string name="connect_subtitle">Abre STDesk en el PC y escribe la IP que muestra la consola.</string>
+  <string name="connect_subtitle">Abre STDesk en el PC y escanea el QR que aparece en la consola.</string>
+  <string name="connect_subtitle_paired">Si el PC cambió de IP, escríbela aquí. Para emparejar de nuevo, escanea su QR.</string>
+  <string name="connect_scan_qr">Escanear QR</string>
+  <string name="connect_pairing">Emparejando…</string>
+  <string name="connect_paste_link">Pegar enlace</string>
   <string name="connect_address_label">IP del PC</string>
-  <string name="connect_address_hint">En el emulador usa 10.0.2.2</string>
+  <string name="connect_address_hint">La que muestra la consola del PC</string>
   <string name="connect_button">Conectar</string>
 
   <!-- Estado de la conexión -->

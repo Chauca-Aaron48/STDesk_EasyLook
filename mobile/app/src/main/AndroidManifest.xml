@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:tools="http://schemas.android.com/tools">
 
-  <!-- Necesario para abrir el WebSocket hacia el PC. -->
+  <!-- Necesario para abrir el WebSocket hacia el PC (y para bajar el escáner de QR la primera vez). -->
   <uses-permission android:name="android.permission.INTERNET" />
 
   <!--
@@ -14,7 +14,7 @@
 
   <!--
     name: la clase Application con @HiltAndroidApp (contenedor de dependencias).
-    networkSecurityConfig: permite ws:// sin cifrar hacia el PC de la red local
+    networkSecurityConfig: prohíbe el tráfico sin cifrar; todo va por wss:// y https://
     (ver res/xml/network_security_config.xml).
   -->
   <application
@@ -28,6 +28,14 @@
     android:roundIcon="@mipmap/ic_launcher_round"
     android:supportsRtl="true"
     android:theme="@style/Theme.STDesk">
+    <!--
+      Google Play Services descarga el escáner de QR al instalar la app, en vez de la primera
+      vez que se pulsa "Escanear QR".
+    -->
+    <meta-data
+      android:name="com.google.mlkit.vision.DEPENDENCIES"
+      android:value="barcode_ui" />
+
     <!--
       sensorLandscape: el deck solo se usa en horizontal (en cualquiera de los dos sentidos).
       Desde Android 16 se ignora en tablets y pantallas grandes, pero se respeta en móviles
