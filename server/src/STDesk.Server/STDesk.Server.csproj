@@ -12,7 +12,21 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>STDesk.Server</RootNamespace>
     <AssemblyName>STDesk.Server</AssemblyName>
+    <!-- Windows Forms: la ventana de emparejamiento (Ui/PairingWindow.cs), con WebView2 dentro. -->
+    <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Windows Forms añadiría "using System.Windows.Forms/System.Drawing" a todos los archivos;
+         solo los usa la ventana, que los pone ella misma. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- La página de la ventana de emparejamiento (HTML, CSS, JS y fuentes) va junto al programa. -->
+    <None Update="Ui\Pairing\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\STDesk.Core\STDesk.Core.csproj" />
@@ -20,6 +34,11 @@
     <ProjectReference Include="..\STDesk.Integrations.Audio\STDesk.Integrations.Audio.csproj" />
     <ProjectReference Include="..\STDesk.Integrations.PictureInPicture\STDesk.Integrations.PictureInPicture.csproj" />
     <ProjectReference Include="..\STDesk.Integrations.Discord\STDesk.Integrations.Discord.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" />
+    <PackageReference Include="QRCoder" />
   </ItemGroup>
 
   <ItemGroup>

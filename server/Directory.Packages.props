@@ -14,9 +14,15 @@
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
 
-    <!-- Cifrado con la cuenta de Windows (DPAPI): guarda el token de Discord de forma que solo
-         el usuario que lo creó pueda leerlo. -->
+    <!-- Cifrado con la cuenta de Windows (DPAPI): guarda el token de Discord, el certificado y
+         los móviles emparejados de forma que solo el usuario que los creó pueda leerlos. -->
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+
+    <!-- Ventana de emparejamiento: el motor de Edge dentro de una ventana de Windows. -->
+    <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
+
+    <!-- QR de emparejamiento, en imagen para la ventana y en texto para la consola (licencia MIT). -->
+    <PackageVersion Include="QRCoder" Version="1.10.0" />
 
     <!-- Tests -->
     <PackageVersion Include="coverlet.collector" Version="6.0.4" />

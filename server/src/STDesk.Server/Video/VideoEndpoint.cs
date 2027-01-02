@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using STDesk.Core.Video;
 using STDesk.Server.Logging;
+using STDesk.Server.Security;
 
 namespace STDesk.Server.Video;
 
@@ -38,7 +39,7 @@ internal sealed class VideoEndpoint
         }
 
         using WebSocket socket = await context.WebSockets.AcceptWebSocketAsync();
-        string remoteAddress = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        string remoteAddress = RemoteAddress.Of(context);
         _logger.VideoClientConnected(remoteAddress, source.Id);
 
         // Se cancela si el teléfono cierra el vídeo, se desconecta o el servidor se apaga.

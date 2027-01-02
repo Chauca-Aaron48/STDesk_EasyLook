@@ -19,6 +19,7 @@ coroutines = "1.11.0"
 kotlinxSerialization = "1.13.0"
 okhttp = "5.5.1"
 palette = "1.1.0"
+codeScanner = "16.1.0"
 hilt = "2.60.1"
 hiltAndroidx = "1.4.0"
 junit = "4.13.2"
@@ -54,6 +55,11 @@ androidx-palette = { group = "androidx.palette", name = "palette-ktx", version.r
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 # JSON <-> clases Kotlin; el equivalente a System.Text.Json del servidor.
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+
+# ── Emparejamiento ───────────────────────────────────────────────────────────
+# Escáner de QR de Google Play Services: la pantalla de la cámara la pone Google, así que la
+# app no necesita permiso de cámara.
+play-services-code-scanner = { group = "com.google.android.gms", name = "play-services-code-scanner", version.ref = "codeScanner" }
 
 # ── Inyección de dependencias (Hilt) ─────────────────────────────────────────
 # Equivalente al contenedor de Microsoft.Extensions.DependencyInjection del servidor.

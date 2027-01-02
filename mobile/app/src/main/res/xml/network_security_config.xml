@@ -2,16 +2,13 @@
 <!--
   Política de seguridad de red de la app.
 
-  Android bloquea por defecto el tráfico sin cifrar (http://, ws://). El servidor
-  de STDesk vive en la red local y no usa TLS, así que se permite. No se puede
-  limitar a ciertos hosts porque la IP del PC la escribe el usuario.
+  Todo el tráfico con el PC va cifrado (wss://, https://) con su certificado propio, que la app
+  comprueba por su huella (ver data/pairing/PinnedTrustManager.kt). Por eso se prohíbe el
+  tráfico sin cifrar: el token del emparejamiento nunca puede viajar en claro.
 
   Sustituye al antiguo android:usesCleartextTraffic del manifest, que Android
   ignora desde que la app apunta a Android 16 o superior.
 -->
-<!-- tools:ignore: Lint avisa de que es inseguro; es intencionado (ver arriba). -->
-<network-security-config xmlns:tools="http://schemas.android.com/tools">
-  <base-config
-    cleartextTrafficPermitted="true"
-    tools:ignore="InsecureBaseConfiguration" />
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false" />
 </network-security-config>

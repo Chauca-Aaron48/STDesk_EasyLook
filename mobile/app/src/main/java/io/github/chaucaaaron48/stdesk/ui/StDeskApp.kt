@@ -4,14 +4,22 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.res.booleanResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chaucaaaron48.stdesk.data.connection.ConnectionState
+import io.github.chaucaaaron48.stdesk.R
 import io.github.chaucaaaron48.stdesk.ui.connect.ConnectScreen
+import io.github.chaucaaaron48.stdesk.ui.connect.rememberQrScanner
 import io.github.chaucaaaron48.stdesk.ui.home.HomeScreen
 import io.github.chaucaaaron48.stdesk.ui.permission.LocalNetworkPermissionScreen
 import io.github.chaucaaaron48.stdesk.ui.permission.rememberLocalNetworkPermission
 import io.github.chaucaaaron48.stdesk.ui.theme.StDeskMotion
+import kotlinx.coroutines.launch
 
 /**
  * Raíz de la interfaz: decide qué pantalla mostrar según el estado.
@@ -27,6 +35,10 @@ fun StDeskApp(viewModel: DeckViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lastAddress by viewModel.lastAddress.collectAsStateWithLifecycle()
     val appOrder by viewModel.appOrder.collectAsStateWithLifecycle()
+    val pairing by viewModel.pairing.collectAsStateWithLifecycle()
+
+    val scanQr = rememberQrScanner(onScanned = viewModel::pair, onError = viewModel::showPairingError)
+    val pasteLink = rememberPasteLink(onPasted = viewModel::pair, onEmpty = viewModel::showPairingError)
 
     // Sin el permiso de red local (Android 17+) no se puede llegar al PC.
     val localNetwork = rememberLocalNetworkPermission(onGranted = viewModel::reconnectNow)
@@ -60,10 +72,41 @@ fun StDeskApp(viewModel: DeckViewModel = hiltViewModel()) {
             )
 
             Screen.Connect -> ConnectScreen(
+                isPaired = pairing.isPaired,
+                isPairing = pairing.isPairing,
                 initialAddress = lastAddress,
-                error = (uiState.connection as? ConnectionState.Disconnected)?.error,
+                error = pairing.error ?: (uiState.connection as? ConnectionState.Disconnected)?.error,
+                onScanQr = scanQr,
+                // Solo en la versión debug (ver res/values/bools.xml): para el emulador, sin cámara.
+                onPasteLink = if (booleanResource(R.bool.show_paste_link)) pasteLink else null,
                 onConnect = viewModel::connect,
             )
+        }
+    }
+}
+
+/**
+ * Devuelve una función que lee el enlace del portapapeles y se lo pasa a [onPasted]. Sirve para
+ * emparejar el emulador: se copia el enlace de la consola del PC y se pega aquí.
+ */
+@Composable
+private fun rememberPasteLink(onPasted: (String) -> Unit, onEmpty: (String) -> Unit): () -> Unit {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val currentOnPasted by rememberUpdatedState(onPasted)
+    val currentOnEmpty by rememberUpdatedState(onEmpty)
+
+    return remember(clipboard, scope) {
+        {
+            scope.launch {
+                val clip = clipboard.getClipEntry()?.clipData
+                val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+                if (text.isNullOrBlank()) {
+                    currentOnEmpty("El portapapeles está vacío. Copia el enlace stdesk:// de la consola del PC.")
+                } else {
+                    currentOnPasted(text)
+                }
+            }
         }
     }
 }

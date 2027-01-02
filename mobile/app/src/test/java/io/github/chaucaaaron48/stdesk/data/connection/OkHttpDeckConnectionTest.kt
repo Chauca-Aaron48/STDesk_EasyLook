@@ -108,6 +108,22 @@ class OkHttpDeckConnectionTest {
     }
 
     @Test
+    fun `deja de reintentar si el PC no reconoce el movil`() = runBlocking {
+        // 401: el PC olvidó este móvil. Reintentar no sirve: hay que volver a escanear el QR.
+        server.enqueue(MockResponse.Builder().code(401).build())
+        server.enqueue(MockResponse.Builder().webSocketUpgrade(fakePc).build())
+
+        connection.connect(serverUrl)
+
+        // El estado inicial también es Disconnected (sin error): se espera al que trae el motivo.
+        val state = withTimeout(TIMEOUT_MILLIS) {
+            connection.state.first { it is ConnectionState.Disconnected && it.error != null }
+        }
+        assertTrue((state as ConnectionState.Disconnected).error!!.contains("QR"))
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
     fun `send devuelve false si no hay conexion`() {
         assertFalse(connection.send(InvokeMessage(action = "media.next")))
     }

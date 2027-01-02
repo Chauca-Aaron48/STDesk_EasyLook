@@ -29,7 +29,7 @@ data class DeckState(
     val serverName: String? = null,
     /** false si el PC habla una versión del protocolo que esta app no entiende. */
     val isProtocolSupported: Boolean = true,
-    /** Dirección HTTP del PC ("http://192.168.1.20:8765"), para descargar carátulas. */
+    /** Dirección HTTPS del PC ("https://192.168.1.20:8765"), para descargar carátulas. */
     val httpBaseUrl: String? = null,
     /** Último valor de cada topic, p. ej. "media.nowPlaying" → {...}. */
     val topics: Map<String, JsonElement> = emptyMap(),
@@ -64,7 +64,7 @@ class DeckRepository @Inject constructor(
 
     /**
      * Conecta con el PC. [address] puede ser solo la IP ("192.168.1.20"), IP y
-     * puerto ("192.168.1.20:9000") o la URL completa ("ws://...").
+     * puerto ("192.168.1.20:9000") o la URL completa ("wss://...").
      */
     fun connect(address: String) {
         val url = buildUrl(address)
@@ -126,19 +126,24 @@ class DeckRepository @Inject constructor(
         /** Ruta del WebSocket en el servidor. */
         const val WEB_SOCKET_PATH = "/ws"
 
-        /** Convierte lo que escribe el usuario en la URL completa del WebSocket. */
+        /** Convierte lo que escribe el usuario en la URL completa del WebSocket (siempre cifrado). */
         fun buildUrl(address: String): String {
             val trimmed = address.trim()
             return when {
                 trimmed.startsWith("ws://") || trimmed.startsWith("wss://") -> trimmed
-                ':' in trimmed -> "ws://$trimmed$WEB_SOCKET_PATH"
-                else -> "ws://$trimmed:$DEFAULT_PORT$WEB_SOCKET_PATH"
+                else -> "wss://${withPort(trimmed)}$WEB_SOCKET_PATH"
             }
+        }
+
+        /** "192.168.1.20" → "192.168.1.20:8765"; si ya trae puerto, se deja igual. */
+        fun withPort(address: String): String {
+            val trimmed = address.trim()
+            return if (':' in trimmed) trimmed else "$trimmed:$DEFAULT_PORT"
         }
 
         /**
          * Dirección HTTP del mismo servidor que la URL del WebSocket:
-         * "ws://192.168.1.20:8765/ws" → "http://192.168.1.20:8765".
+         * "wss://192.168.1.20:8765/ws" → "https://192.168.1.20:8765".
          */
         fun httpBaseUrlOf(webSocketUrl: String): String {
             val http = when {

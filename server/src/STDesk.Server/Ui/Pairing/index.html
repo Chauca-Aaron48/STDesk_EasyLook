@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Nada de fuera: solo los archivos de esta carpeta y la imagen del QR (data:). -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src data:">
+  <title>STDesk · Emparejar móvil</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="window">
+    <header class="brand">
+      <span class="brand-name">STDesk</span>
+      <span class="brand-tag">Emparejar móvil</span>
+    </header>
+
+    <!-- Esperando el primer código -->
+    <section class="state state-loading is-visible" data-state="loading">
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="hint">Preparando el código…</p>
+    </section>
+
+    <!-- QR a la vista -->
+    <section class="state state-code" data-state="code">
+      <div class="qr-card">
+        <img id="qr" class="qr" alt="Código QR para emparejar el móvil">
+      </div>
+
+      <ol class="steps">
+        <li>Abre <strong>STDesk</strong> en el móvil.</li>
+        <li>Pulsa <strong>Escanear QR</strong> y apunta a esta ventana.</li>
+      </ol>
+
+      <div class="timer" aria-live="polite">
+        <div class="timer-track"><div id="timer-bar" class="timer-bar"></div></div>
+        <span class="timer-label">Caduca en <span id="timer-text">5:00</span></span>
+      </div>
+
+      <div class="link">
+        <input id="link" class="link-field" type="text" readonly aria-label="Enlace de emparejamiento">
+        <button id="copy" class="glass-button" type="button">Copiar</button>
+      </div>
+      <p class="link-hint">¿Sin cámara (emulador)? Copia el enlace y usa «Pegar enlace» en la app.</p>
+    </section>
+
+    <!-- Emparejado -->
+    <section class="state state-paired" data-state="paired">
+      <div class="check" aria-hidden="true">
+        <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27 l7 7 l15 -16"/></svg>
+      </div>
+      <h1 class="paired-title">¡Emparejado!</h1>
+      <p class="hint"><span id="device-name">Tu móvil</span> ya puede controlar este PC.</p>
+      <p class="hint small">Esta ventana se cerrará sola.</p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

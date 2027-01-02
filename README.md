@@ -8,7 +8,7 @@ Convierte un teléfono Android en un panel de control tipo Stream Deck para el P
 ```
    [ PC Windows ]                                [ Teléfono Android ]
    STDesk.Server (C# / .NET 10)   ◀── WebSocket ──▶   App (Kotlin / Compose)
-                                     JSON · Wi-Fi o USB
+                                  cifrado · Wi-Fi o USB
 ```
 
 ## Arquitectura
@@ -40,6 +40,7 @@ mobile/                               App Android (Kotlin, Jetpack Compose, MVVM
 - **Estado con deduplicación y snapshot**: solo se envía lo que cambia, y un teléfono que se conecta recibe al instante el estado actual.
 - **Aislamiento de plugins**: si una integración falla, se registra el error y se reinicia sin afectar al resto.
 - **Protocolo versionado** con mensajes polimórficos (`type`) y validación estricta de campos obligatorios.
+- **Conexión segura**: el móvil se empareja escaneando un QR. Todo va cifrado con un certificado propio del PC, que el móvil reconoce por su huella, y cada móvil tiene su propio token. Sin token, el servidor no atiende ninguna petición.
 - **Calidad**: analizadores de Microsoft y reglas de nombres aplicadas en la compilación (0 avisos), logging estructurado generado en tiempo de compilación y versiones de paquetes centralizadas.
 
 ## Requisitos
@@ -56,7 +57,24 @@ cd server
 dotnet run --project src/STDesk.Server
 ```
 
-La consola muestra la dirección para el teléfono, p. ej. `ws://192.168.1.20:8765/ws`. La primera vez, permite el acceso en el firewall de Windows en **Redes privadas**.
+La primera vez, permite el acceso en el firewall de Windows en **Redes privadas**.
+
+### Emparejar el teléfono
+
+1. Si todavía no hay ningún teléfono emparejado, se abre una **ventana con el QR**. Cada código dura 5 minutos; al caducar aparece otro. Si cierras la ventana, el código deja de valer.
+2. En la app, pulsa **Escanear QR** y apunta a la ventana. La ventana muestra «¡Emparejado!» y se cierra sola.
+3. Desde entonces la app se conecta sola al abrirla. Si el PC cambia de IP, escríbela en la pantalla de conexión: el emparejamiento se mantiene.
+
+| Comando | Para qué |
+|---|---|
+| `dotnet run --project src/STDesk.Server -- --emparejar` | Mostrar un QR aunque ya haya teléfonos emparejados (para añadir otro) |
+| `dotnet run --project src/STDesk.Server -- --olvidar-dispositivos` | Borrar todos los emparejamientos; cada teléfono tendrá que escanear un QR nuevo |
+
+**Emulador**: no puede escanear. Pulsa **Copiar** en la ventana y luego **Pegar enlace** en la app (solo en la versión debug).
+
+La ventana es una página HTML/CSS ([`Ui/Pairing`](server/src/STDesk.Server/Ui/Pairing)) dentro de WebView2, el motor de Edge que ya trae Windows. Si WebView2 no está disponible, el QR y el enlace salen en la consola.
+
+El certificado y la lista de teléfonos se guardan cifrados (DPAPI) en `%LOCALAPPDATA%\STDesk`. Detalles en [PROTOCOL.md](protocol/PROTOCOL.md#emparejamiento) y en [PRIVACY.md](PRIVACY.md).
 
 Desde Visual Studio: abrir `server/STDesk.slnx`, elegir `STDesk.Server` como proyecto de inicio y pulsar F5.
 
@@ -73,7 +91,14 @@ Desde Visual Studio: abrir `server/STDesk.slnx`, elegir `STDesk.Server` como pro
 
 ## Probar sin el teléfono
 
-Con cualquier cliente WebSocket (p. ej. Postman → *New → WebSocket*), conectar a `ws://localhost:8765/ws` y enviar:
+Postman (u otro cliente) tiene que emparejarse como un teléfono más. Solo hace falta la primera vez:
+
+1. En Postman, *Settings → General*: desactiva **SSL certificate verification** (el certificado es propio del PC, no de una autoridad).
+2. Arranca el servidor con `--emparejar`, pulsa **Copiar** en la ventana y quédate con el valor de `c=` del enlace.
+3. Envía `POST https://localhost:8765/pair` con el cuerpo `{ "code": "<valor de c>", "deviceName": "Postman" }`. La respuesta trae un `token`.
+4. Guarda la cabecera `Authorization: Bearer <token>` en Postman (por ejemplo, en la colección).
+
+Después, con *New → WebSocket*, conecta a `wss://localhost:8765/ws` con esa cabecera y envía:
 
 ```json
 { "type": "invoke", "action": "media.next" }
@@ -102,6 +127,7 @@ dotnet test
 - [x] Fase 2: app Android (Kotlin, Jetpack Compose, MVVM, Hilt)
 - [ ] Fase 3: integraciones nuevas (Todoist, Discord, monitores por DDC/CI, portada del álbum, volumen exacto con Core Audio)
 - [ ] Fase 4: editor de layout desde el teléfono
+- [x] Conexión segura: emparejamiento con QR, cifrado TLS y token por teléfono
 - [ ] App de bandeja del sistema, inicio con Windows y descubrimiento automático en la red
 
 ## Licencia

@@ -12,7 +12,7 @@ flowchart LR
     Audio["Plugin Audio"]
     Windows["APIs y entrada de Windows"]
 
-    Android <-->|WebSocket · JSON v1| Server
+    Android <-->|WebSocket cifrado · JSON v1| Server
     Server <--> Media
     Server <--> Audio
     Media <--> Windows
@@ -28,7 +28,7 @@ El servidor usa **C#, ASP.NET Core y .NET 10**, con una arquitectura de **microk
 | Proyecto | Responsabilidad |
 |---|---|
 | [STDesk.Core](server/src/STDesk.Core) | Define los contratos `IIntegration`, `IntegrationAction` e `IStatePublisher`. |
-| [STDesk.Server](server/src/STDesk.Server) | Abre el WebSocket, dirige cada acción al plugin correspondiente y distribuye el estado a los clientes. |
+| [STDesk.Server](server/src/STDesk.Server) | Abre el WebSocket, dirige cada acción al plugin correspondiente y distribuye el estado a los clientes. También empareja los teléfonos y exige su token en cada petición. |
 | [STDesk.Integrations.Media](server/src/STDesk.Integrations.Media) | Lee las sesiones multimedia de Windows, publica los datos de reproducción y controla la pista anterior, la siguiente y la reproducción o pausa. |
 | [STDesk.Integrations.Audio](server/src/STDesk.Integrations.Audio) | Usa Core Audio para leer y controlar el volumen y el silencio por aplicación. Para el volumen general simula las teclas de Windows. |
 | [STDesk.Integrations.PictureInPicture](server/src/STDesk.Integrations.PictureInPicture) | Detecta la ventana flotante (imagen en imagen) del navegador y la retransmite al teléfono como JPEG con Windows.Graphics.Capture. |
@@ -39,18 +39,28 @@ Los plugins usan **puertos y adaptadores**. La lógica de Media depende de `IMed
 
 El servidor conserva el último estado por tema y lo envía al conectar un cliente. Durante la sesión difunde los cambios y usa una cola acotada por cliente para serializar los envíos. El trabajo en segundo plano de cada integración se supervisa por separado y se reintenta si falla. [StateHub](server/src/STDesk.Server/State/StateHub.cs) · [ClientConnection](server/src/STDesk.Server/Connections/ClientConnection.cs) · [IntegrationHost](server/src/STDesk.Server/Integrations/IntegrationHost.cs)
 
+### Seguridad
+
+Todo lo relacionado con el emparejamiento está en [`STDesk.Server/Security`](server/src/STDesk.Server/Security):
+
+- [`CertificateStore`](server/src/STDesk.Server/Security/CertificateStore.cs) crea una sola vez el certificado propio del PC y lo guarda con DPAPI. Kestrel lo usa para servir `wss://` y `https://`.
+- [`PairingService`](server/src/STDesk.Server/Security/PairingService.cs) abre la ventana de emparejamiento cuando no hay teléfonos emparejados o se arranca con `--emparejar`. La ventana ([`PairingWindow`](server/src/STDesk.Server/Ui/PairingWindow.cs)) es Windows Forms con WebView2 y su diseño es una página HTML/CSS/JS en [`Ui/Pairing`](server/src/STDesk.Server/Ui/Pairing); C# solo le envía el QR, el enlace, la caducidad y el aviso de emparejado. Si WebView2 no está disponible, el QR sale en la consola. [`PairingSession`](server/src/STDesk.Server/Security/PairingSession.cs) guarda el código de un solo uso y [`PairingEndpoint`](server/src/STDesk.Server/Security/PairingEndpoint.cs) lo cambia por un token en `POST /pair`.
+- [`PairedDeviceStore`](server/src/STDesk.Server/Security/PairedDeviceStore.cs) guarda el hash del token de cada teléfono, también con DPAPI.
+- [`DeviceAuthenticationMiddleware`](server/src/STDesk.Server/Security/DeviceAuthenticationMiddleware.cs) va delante de todos los endpoints y responde `401` sin un token válido. Una integración nueva queda protegida sin hacer nada.
+
 ## App Android
 
 La app usa **Kotlin, Jetpack Compose y MVVM con repositorio**. Hilt configura la inyección de dependencias.
 
-- [`OkHttpDeckConnection`](mobile/app/src/main/java/io/github/chaucaaaron48/stdesk/data/connection/OkHttpDeckConnection.kt) mantiene el WebSocket y gestiona los reintentos.
+- [`OkHttpDeckConnection`](mobile/app/src/main/java/io/github/chaucaaaron48/stdesk/data/connection/OkHttpDeckConnection.kt) mantiene el WebSocket y gestiona los reintentos. Deja de reintentar si el PC ya no reconoce el teléfono (`401`) o si el certificado no coincide.
+- [`data/pairing`](mobile/app/src/main/java/io/github/chaucaaaron48/stdesk/data/pairing) empareja con el PC: lee el enlace del QR, lo cambia por un token, guarda ese token cifrado con el Android Keystore, solo acepta el certificado con la huella emparejada (`PinnedTrustManager`) y añade el token a cada petición (`AuthInterceptor`). El WebSocket, las carátulas y el vídeo comparten el mismo `OkHttpClient`, así que todo queda protegido a la vez.
 - [`DeckRepository`](mobile/app/src/main/java/io/github/chaucaaaron48/stdesk/data/DeckRepository.kt) acumula los mensajes del PC, expone el estado con `StateFlow` y envía las acciones.
 - [`DeckViewModel`](mobile/app/src/main/java/io/github/chaucaaaron48/stdesk/ui/DeckViewModel.kt) prepara el estado para Compose y recibe los eventos de la interfaz.
 - [`StDeskApp`](mobile/app/src/main/java/io/github/chaucaaaron48/stdesk/ui/StDeskApp.kt) muestra la pantalla de permisos, la de conexión o el panel según el estado de la app.
 
 ## Flujo de comunicación
 
-1. Android se conecta al WebSocket del PC. El puerto predeterminado es `8765` y la ruta es `/ws`. El protocolo documenta la conexión por red local y por USB mediante `adb reverse`.
+1. La primera vez, Android escanea el QR del PC y cambia su código por un token en `POST /pair`. Después se conecta al WebSocket cifrado del PC con ese token. El puerto predeterminado es `8765` y la ruta es `/ws`. El protocolo documenta la conexión por red local y por USB mediante `adb reverse`.
 2. El PC envía `hello` con la versión y el catálogo de acciones, y mensajes `state` con el estado disponible.
 3. Al pulsar «Siguiente» en una tarjeta, Android envía `invoke` con la acción `media.next` y la aplicación de destino en `source`. El servidor dirige la orden al plugin Media.
 4. El PC devuelve un mensaje `result` con el resultado de la orden. Los cambios de reproducción o volumen se publican mediante `state`.
@@ -69,4 +79,4 @@ Para añadir una integración se crea un proyecto que referencia `STDesk.Core`, 
 
 La [hoja de ruta](README.md#hoja-de-ruta) contempla integraciones como Todoist, Discord y monitores, además de un editor de layout, descubrimiento en red y una app de bandeja para Windows.
 
-El repositorio incluye [pruebas del servidor y los plugins](server/tests) y [pruebas unitarias de Android](mobile/app/src/test) para el protocolo, el repositorio, la reconexión y el ViewModel.
+El repositorio incluye [pruebas del servidor y los plugins](server/tests) y [pruebas unitarias de Android](mobile/app/src/test) para el protocolo, el repositorio, la reconexión, el emparejamiento y el ViewModel.

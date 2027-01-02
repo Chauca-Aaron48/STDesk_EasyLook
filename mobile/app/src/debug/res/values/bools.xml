@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- En la versión debug sí se muestra "Pegar enlace" (ver src/main/res/values/bools.xml). -->
+  <bool name="show_paste_link">true</bool>
+</resources>

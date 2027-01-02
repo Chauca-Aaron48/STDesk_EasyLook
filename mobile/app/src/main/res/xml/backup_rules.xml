@@ -1,13 +1,11 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copias de seguridad en Android 11 o anterior (en 12+ se usa data_extraction_rules.xml).
+
+  El emparejamiento con el PC no se copia: su token está cifrado con una clave del Keystore que
+  no sale del móvil, así que en otro móvil no serviría. Allí hay que emparejar de nuevo.
+  See https://developer.android.com/guide/topics/data/autobackup
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+  <exclude domain="sharedpref" path="stdesk_pairing.xml" />
 </full-backup-content>

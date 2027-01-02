@@ -1,0 +1,305 @@
+/*
+  Ventana de emparejamiento. Mismos colores y fuentes que la app Android
+  (ui/theme/Color.kt): fondo azul, texto blanco y controles de "cristal".
+*/
+
+@font-face {
+  font-family: "Figtree";
+  src: url("fonts/Figtree.ttf") format("truetype");
+  font-weight: 300 900;
+}
+
+@font-face {
+  font-family: "Abril Fatface";
+  src: url("fonts/AbrilFatface.ttf") format("truetype");
+}
+
+:root {
+  --background: #132c5b;
+  --background-deep: #0b1a38;
+  --text: #ffffff;
+  --text-secondary: rgba(255, 255, 255, 0.61);
+  --glass-top: rgba(255, 255, 255, 0.16);
+  --glass-bottom: rgba(255, 255, 255, 0.05);
+  --glass-rim: rgba(255, 255, 255, 0.35);
+  --good: #57f287;
+  --warning: #f2c94c;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  font-family: "Figtree", "Segoe UI", sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(120% 80% at 50% 0%, #1e3f7a 0%, transparent 60%),
+    linear-gradient(180deg, var(--background) 0%, var(--background-deep) 100%);
+  overflow: hidden;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.window {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 32px 24px;
+}
+
+/* ── Marca ──────────────────────────────────────────────────────────────── */
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 24px;
+}
+
+.brand-name {
+  font-family: "Abril Fatface", serif;
+  font-size: 40px;
+  line-height: 1;
+  letter-spacing: 0.5px;
+}
+
+.brand-tag {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* ── Estados (solo uno visible) ─────────────────────────────────────────── */
+
+.state {
+  display: none;
+  flex: 1;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+}
+
+.state.is-visible {
+  display: flex;
+  animation: appear 320ms ease-out;
+}
+
+@keyframes appear {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.state-loading,
+.state-paired {
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.hint {
+  font-size: 16px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.hint.small {
+  font-size: 14px;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.15);
+  border-top-color: var(--text);
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── QR ─────────────────────────────────────────────────────────────────── */
+
+.qr-card {
+  width: 264px;
+  height: 264px;
+  /* Poco margen: la imagen del QR ya trae su propio borde blanco, que los escáneres necesitan. */
+  padding: 4px;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.4),
+    0 18px 40px rgba(0, 0, 0, 0.35);
+  transition: opacity 200ms, filter 200ms;
+}
+
+.qr-card.is-expired {
+  opacity: 0.35;
+  filter: blur(2px);
+}
+
+.qr {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.steps {
+  margin: 22px 0 18px;
+  padding-left: 22px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.steps strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* ── Cuenta atrás ───────────────────────────────────────────────────────── */
+
+.timer {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.timer-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.timer-bar {
+  height: 100%;
+  width: 100%;
+  border-radius: 3px;
+  background: var(--good);
+  transform-origin: left center;
+  transition: background-color 400ms;
+}
+
+.timer-bar.is-low {
+  background: var(--warning);
+}
+
+.timer-label {
+  font-size: 14px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ── Enlace ─────────────────────────────────────────────────────────────── */
+
+.link {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+}
+
+.link-field {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--text-secondary);
+  font: 500 13px "Figtree", "Segoe UI", sans-serif;
+  text-overflow: ellipsis;
+  outline: none;
+  user-select: all;
+}
+
+.link-field:focus {
+  border-color: var(--glass-rim);
+  color: var(--text);
+}
+
+.glass-button {
+  padding: 10px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--glass-rim);
+  background: linear-gradient(180deg, var(--glass-top), var(--glass-bottom));
+  color: var(--text);
+  font: 700 14px "Figtree", "Segoe UI", sans-serif;
+  cursor: pointer;
+  transition: transform 120ms, background 200ms;
+}
+
+.glass-button:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.08));
+}
+
+.glass-button:active {
+  transform: scale(0.96);
+}
+
+.glass-button.is-done {
+  border-color: var(--good);
+  color: var(--good);
+}
+
+.link-hint {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* ── Emparejado ─────────────────────────────────────────────────────────── */
+
+.check svg {
+  width: 96px;
+  height: 96px;
+  fill: none;
+  stroke: var(--good);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.check circle {
+  stroke-dasharray: 151;
+  stroke-dashoffset: 151;
+  animation: draw 600ms ease-out forwards;
+}
+
+.check path {
+  stroke-dasharray: 36;
+  stroke-dashoffset: 36;
+  animation: draw 400ms 450ms ease-out forwards;
+}
+
+@keyframes draw {
+  to { stroke-dashoffset: 0; }
+}
+
+.paired-title {
+  font-size: 30px;
+  font-weight: 800;
+}
+
+#device-name {
+  color: var(--text);
+  font-weight: 700;
+}
