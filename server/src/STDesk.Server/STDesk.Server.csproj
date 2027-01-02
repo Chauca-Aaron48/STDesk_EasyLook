@@ -9,7 +9,11 @@
 
   <PropertyGroup>
     <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+    <!-- Debug: aplicación de consola, para ver los logs al depurar. Release: aplicación de Windows
+         sin consola; al arrancar con Windows no aparece ninguna ventana negra y los logs van a un
+         archivo (ver ConsoleAttachment y FileLoggerProvider). -->
     <OutputType>Exe</OutputType>
+    <OutputType Condition="'$(Configuration)' == 'Release'">WinExe</OutputType>
     <RootNamespace>STDesk.Server</RootNamespace>
     <AssemblyName>STDesk.Server</AssemblyName>
     <!-- Windows Forms: la ventana de emparejamiento (Ui/PairingWindow.cs), con WebView2 dentro. -->

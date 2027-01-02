@@ -38,8 +38,6 @@ internal sealed class PairingWindow : IDisposable
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    private static int s_dpiConfigured;
-
     private readonly TaskCompletionSource _opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Form? _form;
@@ -93,19 +91,27 @@ internal sealed class PairingWindow : IDisposable
     /// <summary>Muestra "¡Emparejado!" con el nombre del móvil.</summary>
     public void ShowPaired(string deviceName) => Post(new PairedMessage("paired", deviceName));
 
+    /// <summary>
+    /// Trae la ventana al frente (se pidió emparejar con ella ya abierta). Si Windows no deja
+    /// quitarle el foco a otra aplicación, al menos parpadea en la barra de tareas.
+    /// </summary>
+    public void BringToFront() => InvokeOnWindow(form =>
+    {
+        if (form.WindowState == FormWindowState.Minimized)
+        {
+            form.WindowState = FormWindowState.Normal;
+        }
+
+        form.Activate();
+    });
+
     public void Dispose() => InvokeOnWindow(form => form.Close());
 
     private void Run()
     {
         try
         {
-            // Texto y QR nítidos en pantallas con escalado (125 %, 150 %...). Solo se puede
-            // configurar una vez por proceso, antes de crear la primera ventana.
-            if (Interlocked.Exchange(ref s_dpiConfigured, 1) == 0)
-            {
-                Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-                Application.EnableVisualStyles();
-            }
+            WinFormsSetup.EnsureConfigured();
 
             using Form form = CreateForm();
             _form = form;

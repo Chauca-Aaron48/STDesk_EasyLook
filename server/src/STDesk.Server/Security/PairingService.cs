@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using STDesk.Server.Hosting;
 using STDesk.Server.Logging;
 using STDesk.Server.Ui;
@@ -11,13 +12,21 @@ namespace STDesk.Server.Security;
 internal sealed record PairingOptions(bool ForcePairing, int Port, string Fingerprint);
 
 /// <summary>
-/// Modo de emparejamiento: si no hay ningún móvil emparejado (o se arrancó con
-/// <c>--emparejar</c>), abre la ventana con el QR (<see cref="PairingWindow"/>); si no se puede,
-/// lo muestra en la consola. Cada código dura <see cref="PairingSession.Lifetime"/>; al caducar
-/// se muestra otro, hasta que un móvil lo usa o se cierra la ventana.
+/// Modo de emparejamiento: abre la ventana con el QR (<see cref="PairingWindow"/>) al arrancar si
+/// no hay ningún móvil emparejado (o con <c>--emparejar</c>), y después cada vez que se pide con
+/// <see cref="RequestPairing"/> (menú del icono u otra copia con <c>--emparejar</c>). Si no se
+/// puede abrir la ventana, muestra el QR en la consola. Cada código dura
+/// <see cref="PairingSession.Lifetime"/>; al caducar se muestra otro, hasta que un móvil lo usa o
+/// se cierra la ventana.
 /// </summary>
-internal sealed class PairingService : BackgroundService
+internal sealed class PairingService : BackgroundService, IPairingTrigger
 {
+    /// <summary>Peticiones de emparejar pendientes; varias seguidas abren una sola ventana.</summary>
+    private readonly Channel<bool> _requests = Channel.CreateUnbounded<bool>();
+
+    /// <summary>La ventana abierta ahora, para traerla al frente si se vuelve a pedir.</summary>
+    private volatile PairingWindow? _window;
+
     private readonly PairingSession _session;
     private readonly PairedDeviceStore _devices;
     private readonly PairingOptions _options;
@@ -41,18 +50,63 @@ internal sealed class PairingService : BackgroundService
         _logger = logger;
     }
 
+    public void RequestPairing()
+    {
+        // Ya hay una ventana: basta con enseñarla. La petición se descarta para no abrir otra al cerrarla.
+        PairingWindow? window = _window;
+        if (window is not null)
+        {
+            window.BringToFront();
+            return;
+        }
+
+        _requests.Writer.TryWrite(true);
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // Se espera a que el servidor esté escuchando: así el QR sale después del resto del arranque.
-        await WaitForStartAsync(stoppingToken);
+        try
+        {
+            await WaitForStartAsync(stoppingToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
 
         if (_devices.Count > 0 && !_options.ForcePairing)
         {
             _logger.PairedDevicesSummary(_devices.Count, StartupArguments.PairFlag);
-            return;
+        }
+        else
+        {
+            RequestPairing();
         }
 
+        try
+        {
+            await foreach (bool _ in _requests.Reader.ReadAllAsync(stoppingToken))
+            {
+                await PairOnceAsync(stoppingToken);
+
+                // Lo pedido mientras la ventana estaba abierta ya se atendió con ella.
+                while (_requests.Reader.TryRead(out bool _))
+                {
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // El servidor se cierra.
+        }
+    }
+
+    /// <summary>Una sesión de emparejamiento: hasta que un móvil se empareja o se cierra la ventana.</summary>
+    private async Task PairOnceAsync(CancellationToken stoppingToken)
+    {
         PairingWindow? window = await TryOpenWindowAsync(stoppingToken);
+        _window = window;
         try
         {
             // Si el usuario cierra la ventana, se deja de emparejar: nadie está mirando el QR.
@@ -92,6 +146,7 @@ internal sealed class PairingService : BackgroundService
         }
         finally
         {
+            _window = null;
             _session.Stop();
             window?.Dispose();
         }

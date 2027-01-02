@@ -49,6 +49,16 @@ Todo lo relacionado con el emparejamiento está en [`STDesk.Server/Security`](se
 - [`DeviceAuthenticationMiddleware`](server/src/STDesk.Server/Security/DeviceAuthenticationMiddleware.cs) va delante de todos los endpoints y responde `401` sin un token válido. Una integración nueva queda protegida sin hacer nada. También apunta cada petición abierta en [`DeviceConnections`](server/src/STDesk.Server/Security/DeviceConnections.cs).
 - [`DeviceRevoker`](server/src/STDesk.Server/Security/DeviceRevoker.cs) quita el acceso a un teléfono: borra su token y corta sus conexiones abiertas sin tocar las de los demás. Lo usa `--olvidar-dispositivo` y lo usará el panel.
 
+### Segundo plano
+
+El servidor no necesita consola. Las piezas están en [`Hosting`](server/src/STDesk.Server/Hosting) y [`Ui`](server/src/STDesk.Server/Ui):
+
+- [`SingleInstance`](server/src/STDesk.Server/Hosting/SingleInstance.cs) es un mutex con nombre: solo un proceso puede tenerlo. Si ya lo tiene otro, [`RunningInstance`](server/src/STDesk.Server/Hosting/RunningInstance.cs) le envía los argumentos por [`InstanceChannel`](server/src/STDesk.Server/Hosting/InstanceChannel.cs), un *named pipe* limitado al usuario de Windows (`PipeOptions.CurrentUserOnly`), y termina con el código que le devuelve. En el servidor activo, [`InstanceServer`](server/src/STDesk.Server/Hosting/InstanceServer.cs) recibe la orden e [`InstanceCommandHandler`](server/src/STDesk.Server/Hosting/InstanceCommandHandler.cs) la ejecuta. Así `--olvidar-dispositivo` actúa sobre la lista que usa el servidor (memoria y archivo) y corta las conexiones; sin esto, otra copia cambiaría el archivo, el servidor seguiría aceptando al móvil y al guardar lo volvería a añadir.
+- [`TrayIcon`](server/src/STDesk.Server/Ui/TrayIcon.cs) es el icono junto al reloj, en su propio hilo STA como la ventana del QR. Pide emparejar a través de `IPairingTrigger` (lo implementa `PairingService`, que ya no solo empareja al arrancar) y muestra avisos con `IUserNotifier`.
+- [`StartupRegistration`](server/src/STDesk.Server/Hosting/StartupRegistration.cs) activa "Iniciar con Windows" en la clave `Run` del usuario, detrás de la interfaz `IRunKey` para probarlo sin el registro.
+- [`FileLoggerProvider`](server/src/STDesk.Server/Logging/FileLoggerProvider.cs) escribe un log por día y borra los de más de 7 días. La consola solo se usa si existe: en Release el ejecutable es una aplicación de Windows (`WinExe`) y [`ConsoleAttachment`](server/src/STDesk.Server/Hosting/ConsoleAttachment.cs) se engancha a la terminal que lo lanzó para que los comandos muestren su salida.
+- La configuración se lee de la carpeta del programa (`ContentRootPath`), no de la carpeta actual, que al iniciar sesión es otra.
+
 ## App Android
 
 La app usa **Kotlin, Jetpack Compose y MVVM con repositorio**. Hilt configura la inyección de dependencias.

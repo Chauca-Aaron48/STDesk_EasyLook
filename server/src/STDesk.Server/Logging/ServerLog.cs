@@ -55,7 +55,7 @@ internal static partial class ServerLog
     public static partial void VideoClientDisconnected(this ILogger logger, string remoteAddress, string sourceId);
 
     // ── Seguridad y emparejamiento ───────────────────────────────────────────
-    [LoggerMessage(EventId = 500, Level = LogLevel.Information, Message = "{Count} paired device(s). Run with {PairFlag} to pair another phone")]
+    [LoggerMessage(EventId = 500, Level = LogLevel.Information, Message = "{Count} paired device(s). Use the tray icon or run with {PairFlag} to pair another phone")]
     public static partial void PairedDevicesSummary(this ILogger logger, int count, string pairFlag);
 
     [LoggerMessage(EventId = 501, Level = LogLevel.Information, Message = "Pairing mode: scan the QR code with the STDesk app (it expires in {Minutes} min)")]
@@ -79,9 +79,29 @@ internal static partial class ServerLog
     [LoggerMessage(EventId = 507, Level = LogLevel.Information, Message = "Pairing window open: scan the QR code with the STDesk app (it expires in {Minutes} min)")]
     public static partial void PairingWindowShown(this ILogger logger, int minutes);
 
-    [LoggerMessage(EventId = 508, Level = LogLevel.Information, Message = "Pairing window closed; run with {PairFlag} to pair a phone later")]
+    [LoggerMessage(EventId = 508, Level = LogLevel.Information, Message = "Pairing window closed; use the tray icon or run with {PairFlag} to pair a phone later")]
     public static partial void PairingWindowClosed(this ILogger logger, string pairFlag);
 
     [LoggerMessage(EventId = 509, Level = LogLevel.Warning, Message = "Could not open the pairing window ({Reason}); showing the QR code in the console")]
     public static partial void PairingWindowUnavailable(this ILogger logger, string reason);
+
+    // ── Segundo plano (600-699) ────────────────────────────────────────────────
+
+    [LoggerMessage(EventId = 600, Level = LogLevel.Warning, Message = "Could not show the tray icon ({Reason}); STDesk keeps running without it")]
+    public static partial void TrayIconUnavailable(this ILogger logger, string reason);
+
+    [LoggerMessage(EventId = 601, Level = LogLevel.Information, Message = "Another STDesk process sent: {Command}")]
+    public static partial void InstanceCommandReceived(this ILogger logger, string command);
+
+    [LoggerMessage(EventId = 602, Level = LogLevel.Warning, Message = "Could not listen for other STDesk processes ({Reason}); commands such as --olvidar-dispositivo will not reach this server")]
+    public static partial void InstanceChannelUnavailable(this ILogger logger, string reason);
+
+    [LoggerMessage(EventId = 603, Level = LogLevel.Warning, Message = "Rejected a message from another STDesk process: {Reason}")]
+    public static partial void InstanceRequestRejected(this ILogger logger, string reason);
+
+    [LoggerMessage(EventId = 604, Level = LogLevel.Information, Message = "Start with Windows {State}")]
+    public static partial void StartWithWindowsChanged(this ILogger logger, string state);
+
+    [LoggerMessage(EventId = 605, Level = LogLevel.Information, Message = "Exit requested from the tray icon")]
+    public static partial void ExitRequestedFromTray(this ILogger logger);
 }
