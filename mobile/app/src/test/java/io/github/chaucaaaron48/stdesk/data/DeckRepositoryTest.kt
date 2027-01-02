@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /**
@@ -104,6 +105,46 @@ class DeckRepositoryTest {
     }
 
     @Test
+    fun `buildUrl rechaza las URL sin cifrar`() {
+        for (address in listOf("ws://pc.local:8765/ws", "http://pc.local:8765", " WS://pc.local ")) {
+            assertThrows(IllegalArgumentException::class.java) { DeckRepository.buildUrl(address) }
+        }
+    }
+
+    @Test
+    fun `normalizeAddress deja la direccion como host y puerto`() {
+        assertEquals("192.168.1.20:8765", DeckRepository.normalizeAddress(" 192.168.1.20 "))
+        assertEquals("192.168.1.20:9000", DeckRepository.normalizeAddress("192.168.1.20:9000"))
+        assertEquals("pc.local:8765", DeckRepository.normalizeAddress("pc.local"))
+        assertEquals("mi-pc:8765", DeckRepository.normalizeAddress("mi-pc"))
+        assertEquals("0.0.0.0:8765", DeckRepository.normalizeAddress("0.0.0.0"))
+        assertEquals("255.255.255.255:8765", DeckRepository.normalizeAddress("255.255.255.255"))
+    }
+
+    @Test
+    fun `normalizeAddress rechaza IPv4 y nombres mal formados`() {
+        val invalid = listOf(
+            "999.999.999.999", "192.168.1.256", "192.168.1", "192.168.1.20.5", "192.168.01.20", "1..2.3",
+            "pc..local", ".pc.local", "pc.local.", "-pc.local", "pc-.local", "a".repeat(64) + ".local",
+            (1..64).joinToString(".") { "abc" }, // 255 caracteres
+        )
+        for (address in invalid) {
+            assertNull(address, DeckRepository.normalizeAddress(address))
+        }
+    }
+
+    @Test
+    fun `normalizeAddress rechaza esquemas, rutas y puertos no validos`() {
+        val invalid = listOf(
+            "", "   ", "http://192.168.1.20:8765", "wss://192.168.1.20:8765/ws", "192.168.1.20/ws",
+            "192.168.1.20:", "192.168.1.20:0", "192.168.1.20:70000", "192.168.1.20:abc", "pc local", "user@pc",
+        )
+        for (address in invalid) {
+            assertNull(address, DeckRepository.normalizeAddress(address))
+        }
+    }
+
+    @Test
     fun `withPort anade el puerto por defecto solo si falta`() {
         assertEquals("192.168.1.20:8765", DeckRepository.withPort(" 192.168.1.20 "))
         assertEquals("192.168.1.20:9000", DeckRepository.withPort("192.168.1.20:9000"))
@@ -111,9 +152,14 @@ class DeckRepositoryTest {
 
     @Test
     fun `httpBaseUrlOf apunta al mismo servidor sin la ruta del WebSocket`() {
-        assertEquals("http://192.168.1.20:8765", DeckRepository.httpBaseUrlOf("ws://192.168.1.20:8765/ws"))
+        assertEquals("https://192.168.1.20:8765", DeckRepository.httpBaseUrlOf("wss://192.168.1.20:8765/ws"))
         assertEquals("https://pc.local:9000", DeckRepository.httpBaseUrlOf("wss://pc.local:9000/ws"))
-        assertEquals("http://pc.local:8765", DeckRepository.httpBaseUrlOf("ws://pc.local:8765"))
+        assertEquals("https://pc.local:8765", DeckRepository.httpBaseUrlOf("wss://pc.local:8765"))
+    }
+
+    @Test
+    fun `httpBaseUrlOf rechaza un WebSocket sin cifrar`() {
+        assertThrows(IllegalArgumentException::class.java) { DeckRepository.httpBaseUrlOf("ws://pc.local:8765/ws") }
     }
 
     @Test

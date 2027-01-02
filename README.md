@@ -68,6 +68,8 @@ La primera vez, permite el acceso en el firewall de Windows en **Redes privadas*
 | Comando | Para qué |
 |---|---|
 | `dotnet run --project src/STDesk.Server -- --emparejar` | Mostrar un QR aunque ya haya teléfonos emparejados (para añadir otro) |
+| `dotnet run --project src/STDesk.Server -- --dispositivos` | Ver los teléfonos emparejados, con su id corto, y salir |
+| `dotnet run --project src/STDesk.Server -- --olvidar-dispositivo "Pixel 8"` | Quitar el acceso a un solo teléfono (por nombre o id corto); los demás siguen emparejados. Si el nombre está repetido, no borra nada y pide el id |
 | `dotnet run --project src/STDesk.Server -- --olvidar-dispositivos` | Borrar todos los emparejamientos; cada teléfono tendrá que escanear un QR nuevo |
 
 **Emulador**: no puede escanear. Pulsa **Copiar** en la ventana y luego **Pegar enlace** en la app (solo en la versión debug).

@@ -72,12 +72,13 @@ class VideoStreamClient @Inject constructor(private val client: OkHttpClient) {
     companion object {
         private const val NORMAL_CLOSURE = 1000
 
-        /** "http://192.168.1.20:8765" + "pip" → "ws://192.168.1.20:8765/video/pip". */
+        /**
+         * "https://192.168.1.20:8765" + "pip" → "wss://192.168.1.20:8765/video/pip".
+         * Sin `https://` se rechaza con [IllegalArgumentException]: el vídeo solo va cifrado.
+         */
         fun videoUrlOf(httpBaseUrl: String, sourceId: String): String {
-            val base = when {
-                httpBaseUrl.startsWith("https://") -> "wss://" + httpBaseUrl.removePrefix("https://")
-                else -> "ws://" + httpBaseUrl.removePrefix("http://")
-            }
+            require(httpBaseUrl.startsWith("https://")) { "Solo se admiten conexiones cifradas (https://): $httpBaseUrl" }
+            val base = "wss://" + httpBaseUrl.removePrefix("https://")
             return "${base.trimEnd('/')}/video/$sourceId"
         }
     }

@@ -119,6 +119,39 @@ class DeckViewModelTest {
     }
 
     @Test
+    fun `connect con una URL no la guarda, no conecta y muestra un error`() = runViewModelTest {
+        val store = InMemoryPairingStore(PAIRED)
+        val viewModel = createViewModel(store)
+
+        viewModel.connect("http://192.168.1.30:8765")
+
+        assertEquals(PAIRED, store.saved)
+        assertEquals("192.168.1.20:8765", viewModel.lastAddress.value)
+        assertEquals(1, connection.connectedUrls.size) // solo la reconexión al abrir
+        assertNotNull(viewModel.pairing.value.error)
+    }
+
+    @Test
+    fun `una direccion guardada no valida no reconecta al abrir y pide la IP`() = runViewModelTest {
+        val viewModel = createViewModel(InMemoryPairingStore(PAIRED.copy(address = "http://192.168.1.20:8765")))
+
+        viewModel.reconnectNow()
+
+        assertTrue(connection.connectedUrls.isEmpty())
+        assertNotNull(viewModel.pairing.value.error)
+    }
+
+    @Test
+    fun `una direccion guardada sin puerto se repara al abrir`() = runViewModelTest {
+        val store = InMemoryPairingStore(PAIRED.copy(address = "192.168.1.20"))
+
+        createViewModel(store)
+
+        assertEquals(PAIRED, store.saved)
+        assertEquals(listOf("wss://192.168.1.20:8765/ws"), connection.connectedUrls)
+    }
+
+    @Test
     fun `connect ignora una direccion vacia`() = runViewModelTest {
         createViewModel(InMemoryPairingStore(PAIRED)).connect("   ")
 

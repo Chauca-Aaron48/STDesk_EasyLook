@@ -24,7 +24,38 @@ public sealed class StartupArgumentsTests
 
         Assert.False(parsed.ForcePairing);
         Assert.False(parsed.ForgetDevices);
+        Assert.False(parsed.ListDevices);
+        Assert.Null(parsed.ForgetDevice);
+        Assert.Null(parsed.Error);
         Assert.Empty(parsed.Remaining);
+    }
+
+    [Fact]
+    public void Parse_ForgetDevice_TakesTheNextArgumentAsTheDevice()
+    {
+        StartupArguments parsed = StartupArguments.Parse(["--olvidar-dispositivo", "Pixel 8", "--urls", "http://x"]);
+
+        Assert.Equal("Pixel 8", parsed.ForgetDevice);
+        Assert.Null(parsed.Error);
+        Assert.Equal(["--urls", "http://x"], parsed.Remaining);
+    }
+
+    [Theory]
+    [InlineData("--olvidar-dispositivo")]
+    [InlineData("--olvidar-dispositivo", "--emparejar")]
+    [InlineData("--olvidar-dispositivo", "  ")]
+    public void Parse_ForgetDeviceWithoutADevice_IsAnError(params string[] args)
+    {
+        StartupArguments parsed = StartupArguments.Parse(args);
+
+        Assert.Null(parsed.ForgetDevice);
+        Assert.NotNull(parsed.Error);
+    }
+
+    [Fact]
+    public void Parse_ListDevices()
+    {
+        Assert.True(StartupArguments.Parse(["--DISPOSITIVOS"]).ListDevices);
     }
 
     [Fact]

@@ -80,6 +80,45 @@ internal sealed class PairedDeviceStore
         }
     }
 
+    /// <summary>Los móviles emparejados, del más antiguo al más reciente.</summary>
+    public IReadOnlyList<PairedDevice> List()
+    {
+        lock (_lock)
+        {
+            return [.. _devices.OrderBy(device => device.PairedAt)];
+        }
+    }
+
+    /// <summary>true si el móvil <paramref name="deviceId"/> sigue emparejado.</summary>
+    public bool Contains(string deviceId)
+    {
+        lock (_lock)
+        {
+            return _devices.Any(device => device.Id == deviceId);
+        }
+    }
+
+    /// <summary>
+    /// Olvida solo el móvil <paramref name="deviceId"/>; los demás siguen emparejados.
+    /// Devuelve false si no estaba. Para cortar también sus conexiones abiertas, usar
+    /// <see cref="DeviceRevoker"/>.
+    /// </summary>
+    public bool Remove(string deviceId)
+    {
+        lock (_lock)
+        {
+            List<PairedDevice> remaining = [.. _devices.Where(device => device.Id != deviceId)];
+            if (remaining.Count == _devices.Count)
+            {
+                return false;
+            }
+
+            _devices = remaining;
+            Save();
+            return true;
+        }
+    }
+
     /// <summary>Olvida todos los móviles: tendrán que emparejarse de nuevo.</summary>
     public void Clear()
     {

@@ -126,14 +126,52 @@ class DeckRepository @Inject constructor(
         /** Ruta del WebSocket en el servidor. */
         const val WEB_SOCKET_PATH = "/ws"
 
-        /** Convierte lo que escribe el usuario en la URL completa del WebSocket (siempre cifrado). */
+        private const val SECURE_WEB_SOCKET = "wss://"
+
+        /**
+         * Convierte la dirección en la URL completa del WebSocket, siempre cifrada: una URL con
+         * otro esquema (`ws://`, `http://`...) se rechaza con [IllegalArgumentException].
+         */
         fun buildUrl(address: String): String {
             val trimmed = address.trim()
-            return when {
-                trimmed.startsWith("ws://") || trimmed.startsWith("wss://") -> trimmed
-                else -> "wss://${withPort(trimmed)}$WEB_SOCKET_PATH"
-            }
+            if (trimmed.startsWith(SECURE_WEB_SOCKET)) return trimmed
+            require("://" !in trimmed) { "Solo se admiten conexiones cifradas ($SECURE_WEB_SOCKET): $trimmed" }
+            return "$SECURE_WEB_SOCKET${withPort(trimmed)}$WEB_SOCKET_PATH"
         }
+
+        /**
+         * Dirección que escribe el usuario → "host:puerto" (la forma que se guarda y con la que
+         * [io.github.chaucaaaron48.stdesk.data.pairing.AuthInterceptor] reconoce al PC), o null si
+         * no es válida. Solo IP o nombre, con puerto opcional: nada de esquemas (`http://`), rutas
+         * ni espacios. "192.168.1.20" → "192.168.1.20:8765".
+         */
+        fun normalizeAddress(input: String): String? {
+            val match = ADDRESS.matchEntire(input.trim()) ?: return null
+            val host = match.groupValues[1]
+            val port = match.groupValues[2].ifEmpty { DEFAULT_PORT.toString() }.toInt()
+            return if (isValidHost(host) && port in 1..MAX_PORT) "$host:$port" else null
+        }
+
+        /**
+         * Si solo tiene cifras y puntos, tiene que ser una IPv4 de verdad (cuatro números de 0 a
+         * 255, sin ceros a la izquierda, que algunos sistemas leen en octal). Si no, un nombre
+         * según DNS: partes de 1 a 63 caracteres sin guion al principio ni al final.
+         */
+        private fun isValidHost(host: String): Boolean {
+            val parts = host.split('.')
+            if (host.all { it.isDigit() || it == '.' }) {
+                return parts.size == 4 && parts.all { part ->
+                    part.isNotEmpty() && part.length <= 3 && (part == "0" || !part.startsWith('0')) && part.toInt() <= 255
+                }
+            }
+            return host.length <= MAX_HOST_LENGTH && parts.all { HOST_LABEL.matches(it) }
+        }
+
+        /** Host (solo letras, cifras, puntos y guiones; se valida aparte) y, si lo hay, ":puerto". */
+        private val ADDRESS = Regex("""([A-Za-z0-9.-]+)(?::(\d{1,5}))?""")
+        private val HOST_LABEL = Regex("""[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?""")
+        private const val MAX_HOST_LENGTH = 253
+        private const val MAX_PORT = 65535
 
         /** "192.168.1.20" → "192.168.1.20:8765"; si ya trae puerto, se deja igual. */
         fun withPort(address: String): String {
@@ -143,13 +181,13 @@ class DeckRepository @Inject constructor(
 
         /**
          * Dirección HTTP del mismo servidor que la URL del WebSocket:
-         * "wss://192.168.1.20:8765/ws" → "https://192.168.1.20:8765".
+         * "wss://192.168.1.20:8765/ws" → "https://192.168.1.20:8765". Sin `wss://`, se rechaza.
          */
         fun httpBaseUrlOf(webSocketUrl: String): String {
-            val http = when {
-                webSocketUrl.startsWith("wss://") -> "https://" + webSocketUrl.removePrefix("wss://")
-                else -> "http://" + webSocketUrl.removePrefix("ws://")
+            require(webSocketUrl.startsWith(SECURE_WEB_SOCKET)) {
+                "Solo se admiten conexiones cifradas ($SECURE_WEB_SOCKET): $webSocketUrl"
             }
+            val http = "https://" + webSocketUrl.removePrefix(SECURE_WEB_SOCKET)
             // Se quita la ruta (/ws): las imágenes están en /assets/{id}, en la raíz del servidor.
             val hostEnd = http.indexOf('/', startIndex = http.indexOf("://") + 3)
             return if (hostEnd == -1) http else http.substring(0, hostEnd)
