@@ -7,7 +7,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 using System.Security.Cryptography.X509Certificates;
-using System.Text;
 using STDesk.Core.Assets;
 using STDesk.Core.State;
 using STDesk.Integrations.Audio;
@@ -23,23 +22,50 @@ using STDesk.Server.Integrations;
 using STDesk.Server.Logging;
 using STDesk.Server.Security;
 using STDesk.Server.State;
+using STDesk.Server.Ui;
 using STDesk.Server.Video;
 using STDesk.Server.WebSockets;
 
-// Los títulos de canciones pueden traer tildes, emojis, japonés... La consola de Windows usa
-// por defecto una codificación antigua que los mostraría como "?".
-Console.OutputEncoding = Encoding.UTF8;
+// Los títulos de canciones pueden traer tildes, emojis, japonés... (ver ConsoleAttachment).
+ConsoleAttachment.UseUtf8();
 
 // --emparejar, --dispositivos, --olvidar-dispositivo(s) son de STDesk: se quitan antes de
 // dárselos a ASP.NET Core.
 StartupArguments startup = StartupArguments.Parse(args);
 if (startup.Error is not null)
 {
+    ConsoleAttachment.EnsureConsole();
     Console.Error.WriteLine(startup.Error);
     return 2;
 }
 
-var builder = WebApplication.CreateBuilder(startup.Remaining);
+// ── Instancia única ──────────────────────────────────────────────────────────
+// Si ya hay un STDesk en marcha, esta copia le pasa su orden (abrir, emparejar, olvidar un
+// móvil...) y termina: así no chocan en el puerto y los cambios de móviles llegan al servidor
+// que los usa. La marca se suelta al salir de aquí (Main no es async: mismo hilo).
+using SingleInstance? instance = SingleInstance.TryAcquire();
+if (instance is null)
+{
+    ConsoleAttachment.EnsureConsole();
+    return RunningInstance.Forward(startup, InstanceChannel.DefaultPipeName, Console.Out, Console.Error);
+}
+
+// STDesk solo escucha en su puerto (ver ConfigureKestrel). Visual Studio pone 5000/5001 en
+// ASPNETCORE_URLS, y Kestrel los ignora con un aviso en cada arranque. Se quitan del entorno de
+// este proceso antes de crear el builder, que es cuando ASP.NET Core los lee.
+foreach (string variable in (string[])["ASPNETCORE_URLS", "DOTNET_URLS", "ASPNETCORE_HTTP_PORTS",
+    "ASPNETCORE_HTTPS_PORTS", "DOTNET_HTTP_PORTS", "DOTNET_HTTPS_PORTS"])
+{
+    Environment.SetEnvironmentVariable(variable, null);
+}
+
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = startup.Remaining,
+    // appsettings.json junto al programa, no en la carpeta actual: al arrancar con Windows la
+    // carpeta actual es otra (p. ej. System32).
+    ContentRootPath = AppContext.BaseDirectory,
+});
 
 // Datos privados de este PC (p. ej. el Client Secret de Discord). Este archivo está en
 // .gitignore: nunca se sube al repositorio. Sus valores pisan los de appsettings.json.
@@ -63,6 +89,7 @@ var deviceRevoker = new DeviceRevoker(pairedDevices, deviceConnections);
 // --dispositivos: solo muestra la lista; el servidor no arranca.
 if (startup.ListDevices)
 {
+    ConsoleAttachment.EnsureConsole();
     DeviceCommands.PrintList(pairedDevices.List(), Console.Out);
     return 0;
 }
@@ -71,11 +98,14 @@ if (startup.ForgetDevices)
 {
     deviceRevoker.RevokeAll();
 }
-else if (startup.ForgetDevice is not null
-    && !DeviceCommands.ForgetOne(pairedDevices, deviceRevoker, startup.ForgetDevice, Console.Out))
+else if (startup.ForgetDevice is not null)
 {
-    // No se encontró o es ambiguo: mejor no arrancar, para que el aviso no pase desapercibido.
-    return 1;
+    ConsoleAttachment.EnsureConsole();
+    if (!DeviceCommands.ForgetOne(pairedDevices, deviceRevoker, startup.ForgetDevice, Console.Out))
+    {
+        // No se encontró o es ambiguo: mejor no arrancar, para que el aviso no pase desapercibido.
+        return 1;
+    }
 }
 
 builder.Services.AddSingleton(TimeProvider.System);
@@ -86,20 +116,50 @@ builder.Services.AddSingleton<PairingSession>();
 builder.Services.AddSingleton<PairingEndpoint>();
 builder.Services.AddSingleton(new PairingOptions(
     startup.ForcePairing, serverOptions.Port, CertificateStore.FingerprintOf(certificate)));
-builder.Services.AddHostedService<PairingService>();
+// Una sola instancia que es a la vez servicio en segundo plano y "emparejar ahora" para el icono.
+builder.Services.AddSingleton<PairingService>();
+builder.Services.AddSingleton<IPairingTrigger>(services => services.GetRequiredService<PairingService>());
+builder.Services.AddHostedService(services => services.GetRequiredService<PairingService>());
+
+// ── Segundo plano ────────────────────────────────────────────────────────────
+// Icono junto al reloj, "Iniciar con Windows" y el canal por el que otras copias de STDesk
+// le pasan sus órdenes a esta (ver SingleInstance).
+var startupRegistration = new StartupRegistration(new RegistryRunKey(), StartupRegistration.DefaultExecutablePath);
+startupRegistration.UpdatePathIfMoved();
+builder.Services.AddSingleton(startupRegistration);
+builder.Services.AddSingleton(services => new TrayIcon(
+    services.GetRequiredService<IPairingTrigger>(),
+    startupRegistration,
+    pairedDevices,
+    services.GetRequiredService<IHostApplicationLifetime>(),
+    services.GetRequiredService<ILogger<TrayIcon>>(),
+    FileLoggerProvider.DefaultDirectory));
+builder.Services.AddSingleton<IUserNotifier>(services => services.GetRequiredService<TrayIcon>());
+builder.Services.AddHostedService(services => services.GetRequiredService<TrayIcon>());
+builder.Services.AddSingleton<InstanceCommandHandler>();
+builder.Services.AddHostedService(services => new InstanceServer(
+    InstanceChannel.DefaultPipeName,
+    services.GetRequiredService<InstanceCommandHandler>(),
+    services.GetRequiredService<ILogger<InstanceServer>>()));
 
 // Escucha en TODAS las interfaces de red (no solo localhost) para que el teléfono pueda
 // conectarse por Wi-Fi, siempre cifrado (wss://, https://) con el certificado propio.
 builder.WebHost.ConfigureKestrel(kestrel =>
     kestrel.ListenAnyIP(serverOptions.Port, listen => listen.UseHttps(certificate)));
 
-// Logs en una línea con hora: "12:30:05 info: ... Client connected from 192.168.1.20".
+// Logs a un archivo por día en %LOCALAPPDATA%\STDesk\logs (en segundo plano no hay consola) y,
+// si hay consola (Debug o lanzado desde una terminal), también en ella, en una línea con hora:
+// "12:30:05 info: ... Client connected from 192.168.1.20".
 builder.Logging.ClearProviders();
-builder.Logging.AddSimpleConsole(console =>
+builder.Logging.AddProvider(new FileLoggerProvider(FileLoggerProvider.DefaultDirectory, TimeProvider.System));
+if (ConsoleAttachment.HasConsole)
 {
-    console.SingleLine = true;
-    console.TimestampFormat = "HH:mm:ss ";
-});
+    builder.Logging.AddSimpleConsole(console =>
+    {
+        console.SingleLine = true;
+        console.TimestampFormat = "HH:mm:ss ";
+    });
+}
 
 // ── Núcleo (microkernel) ─────────────────────────────────────────────────────
 // Singleton = una única instancia compartida durante toda la vida del programa.

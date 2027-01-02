@@ -32,6 +32,9 @@ Además, el escáner de QR del teléfono es de **Google Play Services**. Google 
 | `devices.bin` | Los teléfonos emparejados: nombre, fecha y el *hash* de su token (no el token) |
 | `discord-token.bin` | El permiso de Discord, si lo activaste |
 | `WebView2\` | Datos internos del motor de la ventana de emparejamiento (caché). No contiene el código ni el token |
+| `logs\` | Registros del servidor, un archivo por día, sin cifrar. Se borran solos a los 7 días. Incluyen la IP y el nombre de los teléfonos que se conectan, las acciones que envían, lo que suena (título y app) y tu nombre de usuario de Discord si lo activaste. Nunca los tokens ni los códigos de emparejamiento |
+
+Si activas **Iniciar con Windows**, se añade el valor `STDesk` (la ruta del programa) en `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Se quita al desmarcar la opción.
 
 **En el teléfono**, en los datos privados de la app:
 
@@ -42,8 +45,9 @@ Además, el escáner de QR del teléfono es de **Google Play Services**. Google 
 
 | Quiero… | Cómo |
 |---|---|
-| Quitar el acceso a un teléfono perdido | Mira su nombre o id con `--dispositivos` y arranca el servidor con `--olvidar-dispositivo <nombre o id>`. Los demás siguen emparejados |
-| Que ningún teléfono pueda conectarse | Arranca el servidor con `--olvidar-dispositivos`. Cada teléfono tendrá que escanear un QR nuevo |
+| Quitar el acceso a un teléfono perdido | Mira su nombre o id con `--dispositivos` y ejecuta `--olvidar-dispositivo <nombre o id>`. Si el servidor está en marcha, se aplica en él al momento y corta sus conexiones. Los demás siguen emparejados |
+| Que ningún teléfono pueda conectarse | Ejecuta `--olvidar-dispositivos`. Cada teléfono tendrá que escanear un QR nuevo |
+| Que STDesk no arranque solo | Desmarca **Iniciar con Windows** en el icono, o desactívalo en *Administrador de tareas → Aplicaciones de inicio* |
 | Quitar el permiso de Discord | Borra `%LOCALAPPDATA%\STDesk\discord-token.bin` o revoca la app en Discord: *Ajustes de usuario → Aplicaciones autorizadas* |
 | Borrar todo lo del PC | Borra la carpeta `%LOCALAPPDATA%\STDesk`. La próxima vez se crea un certificado nuevo y hay que emparejar de nuevo |
 | Borrar todo lo del teléfono | Desinstala la app o borra sus datos en *Ajustes → Apps → STDesk → Almacenamiento* |

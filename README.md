@@ -59,6 +59,21 @@ dotnet run --project src/STDesk.Server
 
 La primera vez, permite el acceso en el firewall de Windows en **Redes privadas**.
 
+### En segundo plano
+
+El servidor pone un **icono junto al reloj** (una "S" blanca sobre azul). Su menú, con clic izquierdo o derecho:
+
+| Opción | Qué hace |
+|---|---|
+| **Emparejar móvil** | Abre la ventana con el QR. Si ya está abierta, la trae al frente |
+| **Iniciar con Windows** | Arranca STDesk al iniciar sesión, sin ventanas (clave `Run` de tu usuario, sin permisos de administrador). Está desactivado hasta que lo marcas |
+| **Abrir carpeta de registros** | Los logs, un archivo por día en `%LOCALAPPDATA%\STDesk\logs`. Se guardan 7 días |
+| **Salir** | Detiene el servidor |
+
+Solo puede haber **un STDesk en marcha**. Si lo abres otra vez, la copia nueva le pasa la orden al que ya funciona y se cierra: sin argumentos muestra un aviso, con `--emparejar` abre el QR y `--olvidar-dispositivo` revoca el teléfono en el servidor activo (corta sus conexiones al momento). Para depurar con Visual Studio, cierra antes la copia en segundo plano (**Salir** en el icono).
+
+La compilación Debug (`dotnet run`, F5) abre una consola con los logs. La Release es una aplicación de Windows sin consola: sus comandos escriben en la terminal desde la que se lanzan, pero PowerShell no espera a que terminen. Para ver la salida en orden, usa `.\STDesk.Server.exe --dispositivos | Out-Host`.
+
 ### Emparejar el teléfono
 
 1. Si todavía no hay ningún teléfono emparejado, se abre una **ventana con el QR**. Cada código dura 5 minutos; al caducar aparece otro. Si cierras la ventana, el código deja de valer.
@@ -67,7 +82,7 @@ La primera vez, permite el acceso en el firewall de Windows en **Redes privadas*
 
 | Comando | Para qué |
 |---|---|
-| `dotnet run --project src/STDesk.Server -- --emparejar` | Mostrar un QR aunque ya haya teléfonos emparejados (para añadir otro) |
+| `dotnet run --project src/STDesk.Server -- --emparejar` | Mostrar un QR aunque ya haya teléfonos emparejados (para añadir otro; también desde el icono) |
 | `dotnet run --project src/STDesk.Server -- --dispositivos` | Ver los teléfonos emparejados, con su id corto, y salir |
 | `dotnet run --project src/STDesk.Server -- --olvidar-dispositivo "Pixel 8"` | Quitar el acceso a un solo teléfono (por nombre o id corto); los demás siguen emparejados. Si el nombre está repetido, no borra nada y pide el id |
 | `dotnet run --project src/STDesk.Server -- --olvidar-dispositivos` | Borrar todos los emparejamientos; cada teléfono tendrá que escanear un QR nuevo |
